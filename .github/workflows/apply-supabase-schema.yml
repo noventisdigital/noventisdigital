@@ -19,4 +19,4 @@ jobs:
       - name: Apply schema to remote Supabase database
         env:
           DB_URL: postgresql://postgres:${{ secrets.SUPABASE_DB_PASSWORD }}@db.ainqsfmgtanpabuaofzm.supabase.co:5432/postgres?sslmode=require
-        run: npx --yes supabase@latest db query --db-url "$DB_URL" --file supabase/schema.sql --output table
+        run: npx --yes supabase@latest db query --yes --db-url "$DB_URL" --file supabase/schema.sql --output table
