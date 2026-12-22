@@ -83,6 +83,35 @@
         font-variant-numeric: tabular-nums;
       }
       .hud .cap { color: rgba(172, 163, 147, 0.5); }
+      html.is-blue {
+        --bg: #0b1120;
+        --text: #e2e8f0;
+        --muted: #94a3b8;
+        --copper: #60a5fa;
+      }
+      html.is-blue .stage {
+        background:
+          radial-gradient(900px 520px at 50% 45%, rgba(59, 130, 246, 0.08), transparent 70%),
+          var(--bg);
+      }
+      html.is-blue .hud {
+        color: rgba(148, 163, 184, 0.82);
+      }
+      html.is-blue .hud .cap {
+        color: rgba(148, 163, 184, 0.55);
+      }
+      html.is-embed .overlay {
+        display: none;
+      }
+      html.is-embed .hud {
+        bottom: 0.7rem;
+        font-size: 0.66rem;
+        letter-spacing: 0.14em;
+        gap: 0.3rem 1.4rem;
+      }
+      html.is-embed .hud .cap {
+        display: none;
+      }
     </style>
   </head>
   <body>
@@ -112,11 +141,20 @@
         const rejectedEl = document.getElementById('rejected')
         const dpr = Math.min(window.devicePixelRatio || 1, 2)
 
+        const params = new URLSearchParams(window.location.search)
+        const isEmbed = params.get('embed') === '1'
+        const isBlue = params.get('accent') === 'blue'
+        if (isEmbed) document.documentElement.classList.add('is-embed')
+        if (isBlue) document.documentElement.classList.add('is-blue')
+
         const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
         const SANS = '-apple-system, system-ui, sans-serif'
-        const BONE = '241, 236, 227'
-        const MUTED = '172, 163, 147'
-        const COPPER = '196, 136, 77'
+        const BONE = isBlue ? '226, 232, 240' : '241, 236, 227'
+        const MUTED = isBlue ? '148, 163, 184' : '172, 163, 147'
+        const COPPER = isBlue ? '96, 165, 250' : '196, 136, 77'
+        const PANEL_BG = isBlue ? '#111827' : '#0c0c10'
+        const PANEL_STROKE = isBlue ? 'rgba(148, 163, 184, 0.16)' : 'rgba(255, 245, 232, 0.08)'
+        const CHIP_BG = isBlue ? '#1e293b' : '#15151b'
         const BATCH = 30
         const WAIT_MS = 3000
         const STAGES = ['trim', 'parse date', 'parse money', 'validate email', 'dedupe']
@@ -409,9 +447,9 @@
           const sr = stage.getBoundingClientRect()
           const tr = tagline.getBoundingClientRect()
           const hr = hudEl.getBoundingClientRect()
-          const top = tr.bottom - sr.top + 14
+          const top = isEmbed ? 12 : tr.bottom - sr.top + 14
           const bottom = hr.top - sr.top - 10
-          const pad = W < 520 ? 10 : 22
+          const pad = W < 520 ? 10 : isEmbed ? 14 : 22
           area = { x: pad, y: top, w: W - pad * 2, h: Math.max(140, bottom - top) }
         }
 
@@ -419,12 +457,13 @@
           const a = area
           const logH = a.h > 480 ? 39 : 26
           const panelsH = a.h - logH - 8
-          const gap = W < 520 ? 10 : 22
-          const pipeW = clamp(a.w * 0.14, 84, 130)
+          const gap = W < 520 ? 8 : isEmbed ? 14 : 22
+          const pipeW = clamp(a.w * (W < 520 ? 0.22 : 0.14), W < 520 ? 68 : 84, 130)
           const sideW = (a.w - pipeW - gap * 2) / 2
+          const mode = sideW < 175 ? 'narrow' : sideW < 330 ? 'medium' : 'full'
           const titleH = 20
           const rowH = clamp((panelsH - titleH - 14) / (BATCH + 1), 8.5, 17)
-          const fs = clamp(rowH * 0.78, 7.5, 12)
+          const fs = clamp(rowH * 0.78, 7.5, 11.5)
           const sheet = { x: a.x, y: a.y, w: sideW, h: panelsH }
           const pipe = { x: a.x + sideW + gap, y: a.y, w: pipeW, h: panelsH }
           const sys = { x: pipe.x + pipeW + gap, y: a.y, w: sideW, h: panelsH }
@@ -435,15 +474,15 @@
           const stageGap = clamp(panelsH / 9, 24, 44)
           const stageY0 = pipe.y + pipe.h / 2 - stageGap * 2
           L = {
-            sheet, pipe, sys, rowH, fs, titleH, gap,
+            sheet, pipe, sys, rowH, fs, titleH, gap, mode,
             sheetRows: sheet.y + titleH + 14,
             tableTop, fit,
             rej: { x: sys.x, y: sys.y + sys.h - rejH, w: sys.w, h: rejH },
             logBox: { x: a.x, y: a.y + a.h - logH, w: a.w, h: logH },
             stageY: STAGES.map((_, k) => stageY0 + k * stageGap),
-            chipW: Math.min(pipeW + gap * 2 + 24, 200),
-            cols: [0, 0.27, 0.66, 0.84],
-            sysCols: [0, 0.26, 0.63, 0.8, 0.92],
+            chipW: Math.min(pipeW + gap * 2 + (W < 520 ? 12 : 24), W < 520 ? 140 : 200),
+            cols: mode === 'narrow' ? [0, 0.62] : mode === 'medium' ? [0, 0.44, 0.76] : [0, 0.27, 0.64, 0.84],
+            sysCols: mode === 'narrow' ? [0, 0.62] : mode === 'medium' ? [0, 0.42, 0.74] : [0, 0.25, 0.58, 0.78, 0.91],
           }
         }
 
@@ -496,9 +535,9 @@
 
         function panel(r, title, titleColour) {
           rr(r.x, r.y, r.w, r.h, 6)
-          ctx.fillStyle = '#0c0c10'
+          ctx.fillStyle = PANEL_BG
           ctx.fill()
-          ctx.strokeStyle = 'rgba(255, 245, 232, 0.08)'
+          ctx.strokeStyle = PANEL_STROKE
           ctx.lineWidth = 1
           ctx.stroke()
           if (title) {
@@ -553,27 +592,33 @@
 
         function drawSheet() {
           const r = L.sheet
-          panel(r, 'Spreadsheet · demo data')
+          panel(r, L.mode === 'narrow' ? 'Spreadsheet' : 'Spreadsheet · demo data')
           const inner = { x: r.x + 10, w: r.w - 20 }
           const colX = L.cols.map((c) => inner.x + c * inner.w)
-          const colW = L.cols.map((c, i) => ((L.cols[i + 1] || 1) - c) * inner.w - 6)
+          const colW = L.cols.map((c, i) => ((L.cols[i + 1] || 1) - c) * inner.w - 8)
+          const headers = L.mode === 'narrow' ? ['Name', 'Balance'] : L.mode === 'medium' ? ['Name', 'Joined', 'Balance'] : ['Name', 'Email', 'Joined', 'Balance']
           ctx.font = `500 ${Math.max(7.5, L.fs - 1)}px ${SANS}`
           ctx.textAlign = 'left'
           ctx.textBaseline = 'middle'
           ctx.fillStyle = `rgba(${MUTED}, 0.6)`
           const hy = r.y + L.titleH + 6
-          ;['Name', 'Email', 'Joined', 'Balance'].forEach((h, i) => ctx.fillText(h.toUpperCase(), colX[i], hy))
+          headers.forEach((h, i) => ctx.fillText(fitText(h.toUpperCase(), colW[i]), colX[i], hy))
           ctx.save()
           ctx.beginPath()
           ctx.rect(r.x, L.sheetRows - 1, r.w, r.y + r.h - L.sheetRows)
           ctx.clip()
           ctx.font = `${L.fs}px ${MONO}`
           const dotW = ctx.measureText('·').width
-          const key = `${L.fs}|${Math.round(inner.w)}`
+          const key = `${L.mode}|${L.fs}|${Math.round(inner.w)}`
           rows.forEach((row, i) => {
             if (row.key !== key) {
               row.key = key
-              row.cells = [row.raw.name, row.raw.email, row.raw.date, row.raw.money].map((v, c) => prepCell(v, colW[c], dotW))
+              const vals = L.mode === 'narrow'
+                ? [row.raw.name, row.raw.money]
+                : L.mode === 'medium'
+                  ? [row.raw.name, row.raw.date, row.raw.money]
+                  : [row.raw.name, row.raw.email, row.raw.date, row.raw.money]
+              row.cells = vals.map((v, c) => prepCell(v, colW[c], dotW))
             }
             const y = L.sheetRows + i * L.rowH + L.rowH / 2
             let alpha = 0.8 * batchFade
@@ -602,10 +647,14 @@
           ctx.textAlign = 'left'
           ctx.textBaseline = 'middle'
           ctx.fillStyle = `rgba(${MUTED}, 0.6)`
-          const schema = 'customer · email · joined (ISO date) · balance (pence)'
+          const schema = L.mode === 'narrow'
+            ? 'customer · pence'
+            : L.mode === 'medium'
+              ? 'customer · joined (ISO) · pence'
+              : 'customer · email · joined (ISO date) · balance (pence)'
           ctx.fillText(fitText(schema, inner.w), inner.x, r.y + L.titleH + 6)
           const colX = L.sysCols.map((c) => inner.x + c * inner.w)
-          const colW = L.sysCols.map((c, i) => ((L.sysCols[i + 1] || 1) - c) * inner.w - 6)
+          const colW = L.sysCols.map((c, i) => ((L.sysCols[i + 1] || 1) - c) * inner.w - 8)
           const shown = system.slice(-L.fit)
           ctx.font = `${L.fs}px ${MONO}`
           shown.forEach((row, i) => {
@@ -614,17 +663,28 @@
             const alpha = 0.85 * k + 0.1
             ctx.fillStyle = `rgba(${BONE}, ${alpha})`
             ctx.textAlign = 'left'
-            ctx.fillText(fitText(row.name, colW[0]), colX[0], y)
-            ctx.fillText(fitText(row.email, colW[1]), colX[1], y)
-            ctx.fillText(row.iso, colX[2], y)
-            ctx.textAlign = 'right'
-            ctx.fillText(String(row.pence), colX[4] - 8, y)
-            if (row.fixed) {
-              ctx.textAlign = 'left'
-              ctx.font = `500 ${Math.max(6.5, L.fs - 2.5)}px ${SANS}`
-              ctx.fillStyle = `rgba(${MUTED}, ${0.75 * k})`
-              ctx.fillText('fixed', colX[4], y)
-              ctx.font = `${L.fs}px ${MONO}`
+            if (L.mode === 'narrow') {
+              ctx.fillText(fitText(row.name, colW[0]), colX[0], y)
+              ctx.textAlign = 'right'
+              ctx.fillText(String(row.pence), inner.x + inner.w, y)
+            } else if (L.mode === 'medium') {
+              ctx.fillText(fitText(row.name, colW[0]), colX[0], y)
+              ctx.fillText(fitText(row.iso, colW[1]), colX[1], y)
+              ctx.textAlign = 'right'
+              ctx.fillText(String(row.pence), inner.x + inner.w, y)
+            } else {
+              ctx.fillText(fitText(row.name, colW[0]), colX[0], y)
+              ctx.fillText(fitText(row.email, colW[1]), colX[1], y)
+              ctx.fillText(fitText(row.iso, colW[2]), colX[2], y)
+              ctx.textAlign = 'right'
+              ctx.fillText(String(row.pence), colX[4] - 10, y)
+              if (row.fixed) {
+                ctx.textAlign = 'left'
+                ctx.font = `500 ${Math.max(6.5, L.fs - 2.5)}px ${SANS}`
+                ctx.fillStyle = `rgba(${MUTED}, ${0.75 * k})`
+                ctx.fillText('fixed', colX[4], y)
+                ctx.font = `${L.fs}px ${MONO}`
+              }
             }
           })
           if (system.length === 0 && batchFade >= 1) {
@@ -636,7 +696,7 @@
 
           // rejected list
           const rj = L.rej
-          ctx.strokeStyle = 'rgba(255, 245, 232, 0.08)'
+          ctx.strokeStyle = PANEL_STROKE
           ctx.beginPath()
           ctx.moveTo(rj.x + 1, rj.y)
           ctx.lineTo(rj.x + rj.w - 1, rj.y)
@@ -759,7 +819,7 @@
           const col = bad ? COPPER : BONE
           ctx.globalAlpha = alpha
           rr(x, y, w, h, 5)
-          ctx.fillStyle = '#15151b'
+          ctx.fillStyle = CHIP_BG
           ctx.fill()
           ctx.strokeStyle = `rgba(${col}, ${bad ? 0.95 : 0.5})`
           ctx.lineWidth = 1

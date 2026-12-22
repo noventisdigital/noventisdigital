@@ -83,6 +83,35 @@
         font-variant-numeric: tabular-nums;
       }
       .hud .cap { color: rgba(172, 163, 147, 0.5); }
+      html.is-blue {
+        --bg: #0b1120;
+        --text: #e2e8f0;
+        --muted: #94a3b8;
+        --copper: #60a5fa;
+      }
+      html.is-blue .stage {
+        background:
+          radial-gradient(900px 520px at 50% 45%, rgba(59, 130, 246, 0.08), transparent 70%),
+          var(--bg);
+      }
+      html.is-blue .hud {
+        color: rgba(148, 163, 184, 0.82);
+      }
+      html.is-blue .hud .cap {
+        color: rgba(148, 163, 184, 0.55);
+      }
+      html.is-embed .overlay {
+        display: none;
+      }
+      html.is-embed .hud {
+        bottom: 0.7rem;
+        font-size: 0.66rem;
+        letter-spacing: 0.14em;
+        gap: 0.3rem 1.4rem;
+      }
+      html.is-embed .hud .cap {
+        display: none;
+      }
     </style>
   </head>
   <body>
@@ -114,11 +143,21 @@
         const lostEl = document.getElementById('lost')
         const dpr = Math.min(window.devicePixelRatio || 1, 2)
 
+        const params = new URLSearchParams(window.location.search)
+        const isEmbed = params.get('embed') === '1'
+        const isBlue = params.get('accent') === 'blue'
+        if (isEmbed) document.documentElement.classList.add('is-embed')
+        if (isBlue) document.documentElement.classList.add('is-blue')
+
         const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
         const SANS = '-apple-system, system-ui, sans-serif'
-        const BONE = '241, 236, 227'
-        const MUTED = '172, 163, 147'
-        const COPPER = '196, 136, 77'
+        const BONE = isBlue ? '226, 232, 240' : '241, 236, 227'
+        const MUTED = isBlue ? '148, 163, 184' : '172, 163, 147'
+        const COPPER = isBlue ? '96, 165, 250' : '196, 136, 77'
+        const ACCENT_RGB = isBlue ? [96, 165, 250] : [196, 136, 77]
+        const BONE_RGB = isBlue ? [226, 232, 240] : [241, 236, 227]
+        const PANEL_BG = isBlue ? '#111827' : '#0c0c10'
+        const PANEL_STROKE = isBlue ? 'rgba(148, 163, 184, 0.16)' : 'rgba(255, 245, 232, 0.08)'
 
         const PHASES = ['Reads and writes to old', 'Dual write', 'Backfill', 'Shift reads', 'Retire old']
         const SHORT = ['Old only', 'Dual write', 'Backfill', 'Shift reads', 'Retire old']
@@ -293,9 +332,9 @@
           const sr = stage.getBoundingClientRect()
           const tr = tagline.getBoundingClientRect()
           const hr = hudEl.getBoundingClientRect()
-          const top = tr.bottom - sr.top + 14
+          const top = isEmbed ? 12 : tr.bottom - sr.top + 14
           const bottom = hr.top - sr.top - 10
-          const pad = W < 520 ? 12 : 24
+          const pad = W < 520 ? 12 : isEmbed ? 14 : 24
           area = { x: pad, y: top, w: W - pad * 2, h: Math.max(140, bottom - top) }
         }
 
@@ -380,9 +419,9 @@
 
         function panel(r) {
           rr(r.x, r.y, r.w, r.h, 6)
-          ctx.fillStyle = '#0c0c10'
+          ctx.fillStyle = PANEL_BG
           ctx.fill()
-          ctx.strokeStyle = 'rgba(255, 245, 232, 0.08)'
+          ctx.strokeStyle = PANEL_STROKE
           ctx.lineWidth = 1
           ctx.stroke()
         }
@@ -579,7 +618,7 @@
             const k = clamp((now - ln.at) / 1600, 0, 1)
             ctx.fillStyle = `rgba(${MUTED}, 0.55)`
             ctx.fillText(ln.t, inner.x, y)
-            ctx.fillStyle = `rgb(${Math.round(lerp(196, 241, k))}, ${Math.round(lerp(136, 236, k))}, ${Math.round(lerp(77, 227, k))})`
+            ctx.fillStyle = `rgb(${Math.round(lerp(ACCENT_RGB[0], BONE_RGB[0], k))}, ${Math.round(lerp(ACCENT_RGB[1], BONE_RGB[1], k))}, ${Math.round(lerp(ACCENT_RGB[2], BONE_RGB[2], k))})`
             ctx.globalAlpha = lerp(1, 0.78, k)
             ctx.fillText(fitText(ln.text, textW), inner.x + stampW, y)
             ctx.globalAlpha = 1

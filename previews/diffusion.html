@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Noventis - Reaction-diffusion preview</title>
+    <style>
+      :root {
+        --bg: #0a0a0d;
+        --text: #f1ece3;
+        --muted: #aca393;
+        --copper: #c4884d;
+      }
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .stage {
+        position: relative;
+        width: 100%;
+        height: 100vh;
+        overflow: hidden;
+        background: var(--bg);
+      }
+      canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+        cursor: crosshair;
+      }
+      .overlay {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+        align-items: center;
+        pointer-events: none;
+        padding: 4.5vh 2rem 0;
+        text-align: center;
+        text-shadow: 0 2px 18px rgba(10, 10, 13, 0.9);
+      }
+      .eyebrow {
+        text-transform: uppercase;
+        letter-spacing: 0.24em;
+        font-size: 0.72rem;
+        color: var(--muted);
+        margin: 0 0 0.5rem;
+      }
+      h1 {
+        font-family: Georgia, "Times New Roman", serif;
+        font-weight: 400;
+        font-size: clamp(1.4rem, 3vw, 2.35rem);
+        margin: 0;
+      }
+      .controls {
+        position: absolute;
+        bottom: 3.3rem;
+        left: 0;
+        right: 0;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.5rem;
+        padding: 0 1rem;
+        pointer-events: none;
+      }
+      .controls button {
+        pointer-events: auto;
+        padding: 5px 11px;
+        border: 1px solid rgba(241, 236, 227, 0.22);
+        border-radius: 4px;
+        background: rgba(10, 10, 13, 0.82);
+        color: var(--text);
+        font-family: inherit;
+        font-size: 0.68rem;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        cursor: pointer;
+        transition: border-color 140ms ease, color 140ms ease;
+      }
+      .controls button:hover,
+      .controls button.active {
+        border-color: var(--copper);
+        color: var(--copper);
+      }
+      .hud {
+        position: absolute;
+        bottom: 1.2rem;
+        left: 0;
+        right: 0;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.4rem 2rem;
+        padding: 0 1rem;
+        font-size: 0.72rem;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: rgba(172, 163, 147, 0.78);
+        pointer-events: none;
+        text-shadow: 0 1px 10px rgba(10, 10, 13, 0.95);
+      }
+      .hud strong {
+        color: var(--copper);
+        font-weight: 500;
+        letter-spacing: 0.1em;
+        font-variant-numeric: tabular-nums;
+      }
+      .hud .cap { color: rgba(172, 163, 147, 0.58); }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <canvas id="c"></canvas>
+      <div class="overlay">
+        <p class="eyebrow">Preview · Reaction-diffusion</p>
+        <h1>Two chemicals. Endless geometry.</h1>
+      </div>
+      <div class="controls" id="controls"></div>
+      <div class="hud">
+        <span>Preset <strong id="preset-name">Coral</strong></span>
+        <span>Feed <strong id="feed-val">0.055</strong></span>
+        <span>Kill <strong id="kill-val">0.062</strong></span>
+        <span class="cap">Drag to seed ripples · Gray-Scott PDE</span>
+      </div>
+    </div>
+
+    <script>
+      (() => {
+        const canvas = document.getElementById('c')
+        const ctx = canvas.getContext('2d')
+        const stage = canvas.parentElement
+        const controlsEl = document.getElementById('controls')
+        const presetNameEl = document.getElementById('preset-name')
+        const feedEl = document.getElementById('feed-val')
+        const killEl = document.getElementById('kill-val')
+
+        const PRESETS = [
+          { name: 'Coral', f: 0.0545, k: 0.0620 },
+          { name: 'Labyrinth', f: 0.0290, k: 0.0570 },
+          { name: 'Mitosis', f: 0.0367, k: 0.0649 },
+          { name: 'Waves', f: 0.0140, k: 0.0450 },
+        ]
+
+        // 256-step LUT: obsidian #0a0a0d -> deep umber -> copper #c4884d -> bone #f1ece3
+        const lut = new Uint8ClampedArray(256 * 4)
+        for (let i = 0; i < 256; i++) {
+          const t = i / 255
+          let r, g, b
+          if (t < 0.35) {
+            const u = t / 0.35
+            r = 10 + u * 28
+            g = 10 + u * 18
+            b = 13 + u * 8
+          } else if (t < 0.72) {
+            const u = (t - 0.35) / 0.37
+            r = 38 + u * (196 - 38)
+            g = 28 + u * (136 - 28)
+            b = 21 + u * (77 - 21)
+          } else {
+            const u = (t - 0.72) / 0.28
+            r = 196 + u * (241 - 196)
+            g = 136 + u * (236 - 136)
+            b = 77 + u * (227 - 77)
+          }
+          lut[i * 4] = r
+          lut[i * 4 + 1] = g
+          lut[i * 4 + 2] = b
+          lut[i * 4 + 3] = 255
+        }
+
+        const off = document.createElement('canvas')
+        const octx = off.getContext('2d')
+        let GW = 192, GH = 120
+        let u, v, u2, v2, img
+        let presetIdx = 0
+        let curF = PRESETS[0].f
+        let curK = PRESETS[0].k
+        let targetF = curF
+        let targetK = curK
+        let drawing = false
+        let cycleT = 0
+        let userTouched = false
+
+        function seedCircle(cx, cy, rad) {
+          const r2 = rad * rad
+          for (let y = Math.max(1, (cy - rad) | 0); y < Math.min(GH - 1, (cy + rad) | 0); y++) {
+            for (let x = Math.max(1, (cx - rad) | 0); x < Math.min(GW - 1, (cx + rad) | 0); x++) {
+              const dx = x - cx, dy = y - cy
+              if (dx * dx + dy * dy <= r2) {
+                const i = y * GW + x
+                u[i] = 0.5 + (Math.random() - 0.5) * 0.08
+                v[i] = 0.25 + (Math.random() - 0.5) * 0.08
+              }
+            }
+          }
+        }
+
+        function reseed() {
+          u.fill(1)
+          v.fill(0)
+          // Symmetric starting constellation so Turing geometry grows quickly across the stage
+          const cx = GW * 0.5
+          const cy = GH * 0.52
+          seedCircle(cx, cy, 7)
+          const ring = Math.min(GW, GH) * 0.22
+          for (let a = 0; a < 6; a++) {
+            const ang = (a / 6) * Math.PI * 2 + 0.3
+            seedCircle(cx + Math.cos(ang) * ring * 1.3, cy + Math.sin(ang) * ring * 0.85, 5)
+          }
+          // Pre-warm 60 solver steps so patterns are alive on frame 1
+          for (let s = 0; s < 60; s++) stepPDE()
+        }
+
+        function allocate() {
+          const r = stage.getBoundingClientRect()
+          const aspect = Math.max(0.55, Math.min(2.2, r.width / Math.max(1, r.height)))
+          GH = 124
+          GW = Math.max(110, Math.min(240, Math.round(GH * aspect)))
+          off.width = GW
+          off.height = GH
+          canvas.width = Math.max(1, Math.floor(r.width))
+          canvas.height = Math.max(1, Math.floor(r.height))
+          const n = GW * GH
+          u = new Float32Array(n)
+          v = new Float32Array(n)
+          u2 = new Float32Array(n)
+          v2 = new Float32Array(n)
+          img = octx.createImageData(GW, GH)
+          reseed()
+        }
+
+        function selectPreset(i, fromUser) {
+          presetIdx = i
+          targetF = PRESETS[i].f
+          targetK = PRESETS[i].k
+          presetNameEl.textContent = PRESETS[i].name
+          feedEl.textContent = targetF.toFixed(4)
+          killEl.textContent = targetK.toFixed(4)
+          controlsEl.querySelectorAll('button[data-preset]').forEach((b) => {
+            b.classList.toggle('active', Number(b.dataset.preset) === i)
+          })
+          if (fromUser) {
+            userTouched = true
+            seedCircle(GW * 0.5, GH * 0.52, 6)
+          }
+        }
+
+        PRESETS.forEach((p, i) => {
+          const btn = document.createElement('button')
+          btn.type = 'button'
+          btn.dataset.preset = String(i)
+          btn.textContent = p.name
+          if (i === 0) btn.classList.add('active')
+          btn.addEventListener('click', () => selectPreset(i, true))
+          controlsEl.appendChild(btn)
+        })
+        const reseedBtn = document.createElement('button')
+        reseedBtn.type = 'button'
+        reseedBtn.textContent = 'Reseed'
+        reseedBtn.addEventListener('click', () => {
+          userTouched = true
+          reseed()
+        })
+        controlsEl.appendChild(reseedBtn)
+
+        function stepPDE() {
+          const Du = 0.16
+          const Dv = 0.08
+          const f = curF
+          const k = curK
+          const fk = f + k
+          for (let y = 0; y < GH; y++) {
+            const ym = (y === 0 ? GH - 1 : y - 1) * GW
+            const y0 = y * GW
+            const yp = (y === GH - 1 ? 0 : y + 1) * GW
+            for (let x = 0; x < GW; x++) {
+              const xm = x === 0 ? GW - 1 : x - 1
+              const xp = x === GW - 1 ? 0 : x + 1
+              const i = y0 + x
+              const uc = u[i]
+              const vc = v[i]
+              const lapU =
+                (u[ym + xm] + u[ym + xp] + u[yp + xm] + u[yp + xp]) * 0.05 +
+                (u[ym + x] + u[yp + x] + u[y0 + xm] + u[y0 + xp]) * 0.2 -
+                uc
+              const lapV =
+                (v[ym + xm] + v[ym + xp] + v[yp + xm] + v[yp + xp]) * 0.05 +
+                (v[ym + x] + v[yp + x] + v[y0 + xm] + v[y0 + xp]) * 0.2 -
+                vc
+              const uvv = uc * vc * vc
+              let nu = uc + (Du * lapU - uvv + f * (1 - uc))
+              let nv = vc + (Dv * lapV + uvv - fk * vc)
+              u2[i] = nu < 0 ? 0 : nu > 1 ? 1 : nu
+              v2[i] = nv < 0 ? 0 : nv > 1 ? 1 : nv
+            }
+          }
+          let tmp = u; u = u2; u2 = tmp
+          tmp = v; v = v2; v2 = tmp
+        }
+
+        function paintAt(clientX, clientY) {
+          const r = canvas.getBoundingClientRect()
+          const gx = ((clientX - r.left) / Math.max(1, r.width)) * GW
+          const gy = ((clientY - r.top) / Math.max(1, r.height)) * GH
+          seedCircle(gx, gy, 4.5)
+        }
+
+        canvas.addEventListener('pointerdown', (e) => {
+          drawing = true
+          userTouched = true
+          paintAt(e.clientX, e.clientY)
+        })
+        canvas.addEventListener('pointermove', (e) => {
+          if (!drawing) return
+          paintAt(e.clientX, e.clientY)
+        })
+        window.addEventListener('pointerup', () => { drawing = false })
+
+        function render() {
+          const data = img.data
+          const n = GW * GH
+          for (let i = 0; i < n; i++) {
+            const idx = Math.min(255, Math.max(0, (v[i] * 640) | 0)) * 4
+            const p = i * 4
+            data[p] = lut[idx]
+            data[p + 1] = lut[idx + 1]
+            data[p + 2] = lut[idx + 2]
+            data[p + 3] = 255
+          }
+          octx.putImageData(img, 0, 0)
+          ctx.imageSmoothingEnabled = true
+          ctx.imageSmoothingQuality = 'high'
+          ctx.drawImage(off, 0, 0, canvas.width, canvas.height)
+        }
+
+        let last = 0, raf = 0
+        function frame(now) {
+          raf = 0
+          if (document.hidden) return
+          const dt = Math.min(64, Math.max(0, now - last))
+          last = now
+          curF += (targetF - curF) * 0.04
+          curK += (targetK - curK) * 0.04
+          if (!userTouched) {
+            cycleT += dt
+            if (cycleT > 14000) {
+              cycleT = 0
+              selectPreset((presetIdx + 1) % PRESETS.length, false)
+              seedCircle(GW * (0.28 + Math.random() * 0.44), GH * (0.32 + Math.random() * 0.36), 5)
+            }
+          }
+          for (let s = 0; s < 8; s++) stepPDE()
+          render()
+          raf = requestAnimationFrame(frame)
+        }
+
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden && !raf) {
+            last = performance.now()
+            raf = requestAnimationFrame(frame)
+          }
+        })
+        window.addEventListener('resize', allocate)
+
+        allocate()
+        selectPreset(0, false)
+        last = performance.now()
+        raf = requestAnimationFrame(frame)
+      })()
+    </script>
+  </body>
+</html>
