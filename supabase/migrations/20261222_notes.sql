@@ -25,27 +25,43 @@ grant insert, update, delete on public.notes to authenticated;
 alter table public.notes enable row level security;
 
 drop policy if exists "Public can view published notes" on public.notes;
+drop policy if exists "Authenticated can view published or admin notes" on public.notes;
 drop policy if exists "Admins can manage all notes" on public.notes;
+drop policy if exists "Admins can insert notes" on public.notes;
+drop policy if exists "Admins can update notes" on public.notes;
+drop policy if exists "Admins can delete notes" on public.notes;
 drop policy if exists "Service role can manage notes" on public.notes;
 
 create policy "Public can view published notes"
 on public.notes
 for select
-to anon, authenticated
+to anon
 using (status = 'published');
 
-create policy "Admins can manage all notes"
+create policy "Authenticated can view published or admin notes"
 on public.notes
-for all
+for select
 to authenticated
-using (public.is_admin_user())
-with check (public.is_admin_user());
+using (status = 'published' or (select public.is_admin_user()));
 
-create policy "Service role can manage notes"
+create policy "Admins can insert notes"
 on public.notes
-for all
-using (auth.role() = 'service_role')
-with check (auth.role() = 'service_role');
+for insert
+to authenticated
+with check ((select public.is_admin_user()));
+
+create policy "Admins can update notes"
+on public.notes
+for update
+to authenticated
+using ((select public.is_admin_user()))
+with check ((select public.is_admin_user()));
+
+create policy "Admins can delete notes"
+on public.notes
+for delete
+to authenticated
+using ((select public.is_admin_user()));
 
 comment on table public.notes is 'Long-form essays and field notes edited in /admin/notes and published at /notes.';
 
