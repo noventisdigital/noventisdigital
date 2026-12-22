@@ -18,6 +18,7 @@ Noventis Digital is John Byrne: software engineer, AI expert, and fractional CTO
 
 ## Primary pages
 - Homepage: https://noventisdigital.co.uk/
+- Notes: https://noventisdigital.co.uk/notes
 - Labs (24 interactive browser experiments): https://noventisdigital.co.uk/labs
 - Client portal: https://noventisdigital.co.uk/portal
 - Privacy policy: https://noventisdigital.co.uk/privacy
