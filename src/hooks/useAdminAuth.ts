@@ -1,5 +1,5 @@
 import type { FormEvent } from 'react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   getAuthErrorMessage,
   getCurrentAdmin,
@@ -23,6 +23,11 @@ export function useAdminAuth(callbacks: UseAdminAuthCallbacks) {
   const [loginPending, setLoginPending] = useState(false)
   const [signOutPending, setSignOutPending] = useState(false)
 
+  const callbacksRef = useRef(callbacks)
+  useEffect(() => {
+    callbacksRef.current = callbacks
+  })
+
   useEffect(() => {
     let isActive = true
 
@@ -37,11 +42,11 @@ export function useAdminAuth(callbacks: UseAdminAuthCallbacks) {
         setAdmin(nextAdmin)
 
         if (nextAdmin) {
-          await callbacks.onLoginSuccess()
+          await callbacksRef.current.onLoginSuccess()
         }
       } catch (error) {
         if (isActive) {
-          callbacks.onError(getAuthErrorMessage(error))
+          callbacksRef.current.onError(getAuthErrorMessage(error))
         }
       } finally {
         if (isActive) {

@@ -92,6 +92,7 @@ export function DocumentsView({
 
   const activeDocument =
     allDocuments.find((entry) => entry.key === activeDocumentKey) ?? allDocuments[0] ?? null
+  const displayedDocumentUrl = activeDocument ? activeDocumentUrl : null
 
   useEffect(() => {
     let cancelled = false
@@ -134,22 +135,6 @@ export function DocumentsView({
       cancelled = true
     }
   }, [selectedClient])
-
-  useEffect(() => {
-    if (!activeDocument && activeDocumentUrl) {
-      URL.revokeObjectURL(activeDocumentUrl)
-      setActiveDocumentUrl(null)
-    }
-  }, [activeDocument, activeDocumentUrl])
-
-  useEffect(() => {
-    if (!activeDocument) {
-      setActiveDocumentKey(null)
-      return
-    }
-
-    setActiveDocumentKey((current) => current ?? activeDocument.key)
-  }, [activeDocument])
 
   useEffect(() => {
     let cancelled = false
@@ -411,10 +396,10 @@ export function DocumentsView({
                   <p className="eyebrow">Pack preview</p>
                   <h3>{activeDocument.document.label}</h3>
                 </div>
-                {activeDocumentUrl ? (
+                {displayedDocumentUrl ? (
                   <a
                     className="ghost-button"
-                    href={activeDocumentUrl}
+                    href={displayedDocumentUrl}
                     rel="noreferrer"
                     target="_blank"
                   >
@@ -428,9 +413,9 @@ export function DocumentsView({
               ) : null}
 
               {activeDocument.document.kind === 'pdf' ? (
-                activeDocumentUrl ? (
+                displayedDocumentUrl ? (
                   <div className="pdf-frame-wrap">
-                    <iframe src={activeDocumentUrl} title={activeDocument.document.label} />
+                    <iframe src={displayedDocumentUrl} title={activeDocument.document.label} />
                   </div>
                 ) : (
                   <div className="loading-panel">Preparing document preview...</div>

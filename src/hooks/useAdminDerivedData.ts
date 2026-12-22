@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import type { AdminClientRecord, AuditLogRecord } from '../types.ts'
 
 export function useAdminDerivedData(
@@ -16,14 +16,14 @@ export function useAdminDerivedData(
     [clients],
   )
 
-  const recentEventCount = useMemo(() => {
-    const cutoff = Date.now() - 24 * 60 * 60 * 1000
+  const [recentCutoff] = useState(() => Date.now() - 24 * 60 * 60 * 1000)
 
+  const recentEventCount = useMemo(() => {
     return auditLogs.filter((log) => {
       const parsed = Date.parse(log.createdAt)
-      return Number.isFinite(parsed) && parsed >= cutoff
+      return Number.isFinite(parsed) && parsed >= recentCutoff
     }).length
-  }, [auditLogs])
+  }, [auditLogs, recentCutoff])
 
   const portalEventCount = useMemo(
     () => auditLogs.filter((log) => log.scope === 'client_portal').length,

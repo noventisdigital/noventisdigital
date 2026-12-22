@@ -1,5 +1,5 @@
 import type { FormEvent } from 'react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   createClient,
   deleteClient,
@@ -90,7 +90,13 @@ export function useAdminData(
     }
   }
 
-  useEffect(() => {
+  const selectedClientSyncKey = selectedClient
+    ? `${selectedClient.id}:${selectedClient.email}:${selectedClient.name}:${selectedClient.company}:${selectedClient.role}`
+    : null
+  const [syncedClientKey, setSyncedClientKey] = useState<string | null>(null)
+
+  if (selectedClientSyncKey !== syncedClientKey) {
+    setSyncedClientKey(selectedClientSyncKey)
     if (!selectedClient) {
       setEditEmail('')
       setEditName('')
@@ -108,26 +114,25 @@ export function useAdminData(
       setPackLabel('')
       setPackDescription('')
       setPackFile(null)
-      return
+    } else {
+      setEditEmail(selectedClient.email)
+      setEditName(selectedClient.name)
+      setEditCompany(selectedClient.company)
+      setEditRole(selectedClient.role)
+      setResetPasswordValue('')
+      setPackTitle(`${selectedClient.company} proposal pack`)
+      setPackSummary(`PDF collateral and project material for ${selectedClient.company}.`)
+      setPackStatus('Awaiting approval')
+      setPackValidUntil('')
+      setPackTimeline('TBC')
+      setPackNotes('')
+      setPackAmount('0')
+      setPackScope('')
+      setPackLabel(`${selectedClient.company} proposal pack`)
+      setPackDescription(`Private client pack for ${selectedClient.company}.`)
+      setPackFile(null)
     }
-
-    setEditEmail(selectedClient.email)
-    setEditName(selectedClient.name)
-    setEditCompany(selectedClient.company)
-    setEditRole(selectedClient.role)
-    setResetPasswordValue('')
-    setPackTitle(`${selectedClient.company} proposal pack`)
-    setPackSummary(`PDF collateral and project material for ${selectedClient.company}.`)
-    setPackStatus('Awaiting approval')
-    setPackValidUntil('')
-    setPackTimeline('TBC')
-    setPackNotes('')
-    setPackAmount('0')
-    setPackScope('')
-    setPackLabel(`${selectedClient.company} proposal pack`)
-    setPackDescription(`Private client pack for ${selectedClient.company}.`)
-    setPackFile(null)
-  }, [selectedClient])
+  }
 
   const handleCreateClient = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()

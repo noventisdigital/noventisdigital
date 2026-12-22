@@ -125,17 +125,42 @@ export function InvoicesView({
     }
   }, [])
 
-  useEffect(() => {
-    void refresh()
-  }, [refresh])
-
-  useEffect(() => {
+  const [lastMode, setLastMode] = useState(mode)
+  if (mode !== lastMode) {
+    setLastMode(mode)
     if (mode === 'create') {
       resetForm()
     }
-    // Reset form only when entering create mode. Intentionally no other deps.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode])
+  }
+
+  useEffect(() => {
+    let active = true
+
+    void Promise.resolve()
+      .then(() => {
+        if (!active) return null
+        setLoading(true)
+        setError(null)
+        return listInvoices()
+      })
+      .then((next) => {
+        if (!active || !next) return
+        setInvoices(next)
+      })
+      .catch((caught: unknown) => {
+        if (!active) return
+        setError(caught instanceof Error ? caught.message : 'Unable to load invoices.')
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false)
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
 
   const selectedInvoice = useMemo(
     () =>

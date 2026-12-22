@@ -49,8 +49,35 @@ export function ClientInvoicesPanel({
   }, [clientId])
 
   useEffect(() => {
-    void refresh()
-  }, [refresh])
+    let active = true
+
+    void Promise.resolve()
+      .then(() => {
+        if (!active) return null
+        setLoading(true)
+        setError(null)
+        return listInvoices()
+      })
+      .then((all) => {
+        if (!active || !all) return
+        setInvoices(all.filter((invoice) => invoice.authUserId === clientId))
+      })
+      .catch((caught: unknown) => {
+        if (!active) return
+        setError(
+          caught instanceof Error ? caught.message : 'Unable to load invoices.',
+        )
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false)
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [clientId])
 
   const handleDownload = async (invoice: Invoice) => {
     if (!invoice.pdfPath) {

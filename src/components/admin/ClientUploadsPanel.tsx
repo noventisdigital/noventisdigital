@@ -47,8 +47,37 @@ export function ClientUploadsPanel({ clientId }: ClientUploadsPanelProps) {
   }, [clientId])
 
   useEffect(() => {
-    void refresh()
-  }, [refresh])
+    let active = true
+
+    void Promise.resolve()
+      .then(() => {
+        if (!active) return null
+        setLoading(true)
+        setError(null)
+        return listClientUploadsForUser(clientId)
+      })
+      .then((next) => {
+        if (!active || !next) return
+        setUploads(next)
+      })
+      .catch((caught: unknown) => {
+        if (!active) return
+        setError(
+          caught instanceof Error
+            ? caught.message
+            : 'Unable to load client uploads right now.',
+        )
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false)
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [clientId])
 
   const handleDownload = async (upload: ClientUpload) => {
     setBusyId(upload.id)

@@ -30,3 +30,6 @@ supabase/.temp
 
 # local preview build
 dist-preview
+
+# Personal tax notes and HMRC papers: never commit
+private/

@@ -181,32 +181,73 @@ export function PortalPage() {
   }, [client])
 
   useEffect(() => {
-    void refreshClientUploads()
-  }, [refreshClientUploads])
+    let isActive = true
 
-  const refreshClientInvoices = useCallback(async () => {
-    if (!client || resolvedPortalMode !== 'live') {
-      setClientInvoices([])
-      return
-    }
+    void Promise.resolve()
+      .then(() => {
+        if (!isActive) return null
+        if (!client || resolvedPortalMode !== 'live') {
+          setClientUploads([])
+          return null
+        }
+        setUploadsLoading(true)
+        return listClientUploads(client.id)
+      })
+      .then((uploads) => {
+        if (!isActive || !uploads) return
+        setClientUploads(uploads)
+      })
+      .catch((error: unknown) => {
+        if (!isActive) return
+        setUploadError(
+          error instanceof Error ? error.message : 'Unable to load your uploads.',
+        )
+      })
+      .finally(() => {
+        if (isActive) {
+          setUploadsLoading(false)
+        }
+      })
 
-    setInvoicesLoading(true)
-    setInvoicesError(null)
-    try {
-      const invoices = await listClientInvoices()
-      setClientInvoices(invoices)
-    } catch (error) {
-      setInvoicesError(
-        error instanceof Error ? error.message : 'Unable to load your invoices.',
-      )
-    } finally {
-      setInvoicesLoading(false)
+    return () => {
+      isActive = false
     }
   }, [client])
 
   useEffect(() => {
-    void refreshClientInvoices()
-  }, [refreshClientInvoices])
+    let isActive = true
+
+    void Promise.resolve()
+      .then(() => {
+        if (!isActive) return null
+        if (!client || resolvedPortalMode !== 'live') {
+          setClientInvoices([])
+          return null
+        }
+        setInvoicesLoading(true)
+        setInvoicesError(null)
+        return listClientInvoices()
+      })
+      .then((invoices) => {
+        if (!isActive || !invoices) return
+        setClientInvoices(invoices)
+      })
+      .catch((error: unknown) => {
+        if (!isActive) return
+        setInvoicesError(
+          error instanceof Error ? error.message : 'Unable to load your invoices.',
+        )
+      })
+      .finally(() => {
+        if (isActive) {
+          setInvoicesLoading(false)
+        }
+      })
+
+    return () => {
+      isActive = false
+    }
+  }, [client])
 
   const handleInvoiceDownload = useCallback(async (invoice: Invoice) => {
     if (!invoice.pdfPath) {
@@ -304,18 +345,21 @@ export function PortalPage() {
     let objectUrlToRevoke: string | null = null
 
     if (!selectedDocument) {
-      setSelectedDocumentAssetUrl(null)
-      setDocumentError(null)
-      setDocumentLoading(false)
       return () => {}
     }
 
-    setDocumentLoading(true)
-    setDocumentError(null)
-    setSelectedDocumentAssetUrl(null)
-
-    void resolveDocumentAssetUrl(selectedDocument)
+    void Promise.resolve()
+      .then(() => {
+        if (!isActive) return null
+        setDocumentLoading(true)
+        setDocumentError(null)
+        setSelectedDocumentAssetUrl(null)
+        return resolveDocumentAssetUrl(selectedDocument)
+      })
       .then((asset) => {
+        if (!asset) {
+          return
+        }
         if (!isActive) {
           if (asset.revokeOnDispose) {
             URL.revokeObjectURL(asset.url)
