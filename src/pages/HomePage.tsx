@@ -1,77 +1,102 @@
 import type { FormEvent } from 'react'
 import { useEffect, useRef, useState } from 'react'
-import { PortalDemo } from '../components/PortalDemo'
-import { RouteNotation } from '../components/RouteNotation'
+import { Link } from 'react-router-dom'
 import { SiteFooter, SiteHeader } from '../components/SiteChrome'
+import { WorkbenchStage, type WorkbenchTabId } from '../components/WorkbenchStage'
 import { submitPublicContactForm } from '../lib/publicSiteService'
 
-const routes = [
+const SERVICES = [
   {
     id: 'build',
-    no: '01 Build',
-    title: 'Something needs building',
-    problem: 'A process still done by hand. A tool that does not exist. A system held together by one person.',
-    answer: 'I find the manual work, build the replacement and keep it running. You own the result.',
+    tag: 'Build',
+    title: 'Replace manual work',
+    body: 'When important processes are still held together by spreadsheets, copy-pasting, or one person’s memory, I build straightforward software to replace them. You own the system, with backups, access control, and logging built in.',
   },
   {
     id: 'adopt',
-    no: '02 Adopt',
-    title: 'AI needs adopting',
-    problem: 'You have seen the demos and perhaps paid for a pilot. Nothing is in daily use.',
-    answer: 'I pick a useful application, build it into your staff’s daily work, and put checks in place so you know when it needs attention.',
+    tag: 'Adopt',
+    title: 'Get AI into daily use',
+    body: 'Many teams have seen demos or paid for a pilot that nobody opens a month later. I pick a practical use case, build it into how your staff already work, and add checks so you know when something needs attention.',
   },
   {
     id: 'run',
-    no: '03 Run',
-    title: 'Technology needs someone to run it',
-    problem: 'No CTO. An agency nobody can challenge. Decisions nobody is qualified to make.',
-    answer: 'I review suppliers, set technical priorities and help you decide what to build, buy or change.',
+    tag: 'Run',
+    title: 'Part-time CTO leadership',
+    body: 'For established companies without an in-house CTO, I sit on your side of the table to challenge agencies, review suppliers, cut subscription waste, and help you decide what to build, buy, or leave alone.',
   },
 ]
 
-const rules = [
-  { rule: 'Build before deck', line: 'Proof is something running, not a slide. Most engagements have working software inside the first week.' },
-  { rule: 'Own more than you rent', line: 'Replace subscriptions and manual work with owned systems where that pays back, and say plainly when it does not.' },
-  { rule: 'Boring infrastructure first', line: 'Logging, access, backups, deployment and cost control come before the interesting work.' },
-  { rule: 'Plain language, always', line: 'I explain the options, costs and risks so you can make the decision.' },
+const PREVIOUS_WORK = [
+  {
+    sector: 'Hospitality',
+    title: 'Booking system and portal',
+    summary: 'End-to-end booking system and portal built for the hospitality industry.',
+  },
+  {
+    sector: 'Sales & Ops',
+    title: 'Lead management software',
+    summary: 'Software built for capturing, routing, and managing inbound leads.',
+  },
+  {
+    sector: 'Search',
+    title: 'Bespoke SEO suite of tools',
+    summary: 'A custom suite of internal SEO tools built around day-to-day research and reporting workflows.',
+  },
+  {
+    sector: 'Engineering',
+    title: 'Engineering measurement software',
+    summary: 'Specialist software built for engineering measurement workflows.',
+  },
+  {
+    sector: 'Paid media',
+    title: 'PPC management tools',
+    summary: 'Custom tools built to manage, monitor, and streamline paid search campaigns.',
+  },
+  {
+    sector: 'Advisory',
+    title: 'Engineering and process change',
+    summary: 'Consultancy engagements focused on engineering practices, technical direction, and process change.',
+  },
+]
+
+const LAB_HIGHLIGHTS = [
+  { id: 'rag', name: 'Semantic search' },
+  { id: 'pathfind', name: 'A* vs Dijkstra' },
+  { id: 'cache', name: 'LRU cache' },
+  { id: 'city', name: 'Code city' },
+  { id: 'orbit', name: 'Three bodies' },
+]
+
+const WAYS_OF_WORKING = [
+  {
+    title: 'Working software early',
+    body: 'Proof is something running, not a slide deck. Most projects have working software in front of you inside the first week.',
+  },
+  {
+    title: 'Own more than you rent',
+    body: 'I help replace recurring subscriptions and manual work with owned systems where that pays back, and say plainly when buying off the shelf is better.',
+  },
+  {
+    title: 'Reliable plumbing first',
+    body: 'Logging, access control, backups, deployment, and cost limits come before the clever parts.',
+  },
+  {
+    title: 'Plain English throughout',
+    body: 'Options, costs, and risks explained clearly so you can make informed decisions without a translator.',
+  },
 ]
 
 type FormState = 'idle' | 'sending' | 'sent' | 'failed'
 
-// The catalogue settles on arrival once per visit, never under reduced motion.
-const ARRIVED_KEY = 'noventis-arrived'
-
-function canArrive() {
-  if (typeof window === 'undefined') return false
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false
-  try {
-    return sessionStorage.getItem(ARRIVED_KEY) === null
-  } catch {
-    return true
-  }
-}
-
-function markArrived() {
-  try {
-    sessionStorage.setItem(ARRIVED_KEY, '1')
-  } catch {
-    // sessionStorage may be unavailable
-  }
-}
-
 export function HomePage() {
+  const [activeTab, setActiveTab] = useState<WorkbenchTabId>('migrate')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [company, setCompany] = useState('')
   const [message, setMessage] = useState('')
   const [website, setWebsite] = useState('')
   const [formState, setFormState] = useState<FormState>('idle')
-  const [arrive] = useState(canArrive)
   const statusRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (arrive) markArrived()
-  }, [arrive])
 
   useEffect(() => {
     if (formState === 'sent' || formState === 'failed') {
@@ -91,168 +116,197 @@ export function HomePage() {
   }
 
   return (
-    <div className={arrive ? 'pub pub--arrive' : 'pub'}>
+    <div className="pub">
       <a className="skip" href="#main">
         Skip to content
       </a>
-      <div className="wrap">
-        <SiteHeader />
 
-        <main id="main">
-          <section className="session" aria-labelledby="hero-title">
-            <div className="session__top">
-              <h1 id="hero-title">
-                Most AI consultants ship slides. <span className="nowrap">I ship software.</span>
-              </h1>
+      <div className="hero-band">
+        <div className="wrap">
+          <SiteHeader />
+
+          <section className="hero" aria-labelledby="hero-title">
+            <div className="hero__copy">
+              <p className="pill">
+                <span aria-hidden="true" className="pill__dot" />
+                John Byrne · Software Engineer, AI Expert, Fractional CTO
+              </p>
+              <h1 id="hero-title">Software built for how your team actually works.</h1>
               <p className="lead">
-                I build software for work still done by hand, get AI into daily use with your staff, and take responsibility for technology decisions when there is no CTO.
+                I build internal tools to replace manual work, get AI into daily use with your staff, and step in as a
+                part-time CTO when nobody senior is owning technology decisions.
               </p>
-            </div>
-            <RouteNotation />
-            <div className="session__foot">
-              <p className="who">
-                <img alt="John Byrne" height="44" src="/images/john-byrne.png" width="44" />
-                <span>
-                  <b>John Byrne</b>
-                  Software Engineer, AI Expert, Fractional CTO.
-                </span>
-              </p>
-              <div className="actions">
-                <a className="btn" href="#contact">
+
+              <div className="hero__actions">
+                <a className="btn btn--primary" href="#contact">
                   Send a note
                 </a>
-                <a href="#routes">What I do</a>
+                <a className="btn btn--ghost" href="#work">
+                  What I do
+                </a>
+              </div>
+
+              <div className="hero__byline">
+                <img alt="John Byrne" height="44" src="/images/john-byrne.png" width="44" />
+                <div>
+                  <strong>John Byrne</strong>
+                  <span>East Midlands, UK. Direct work, no agency layer.</span>
+                </div>
               </div>
             </div>
-          </section>
 
-          <section className="section" id="routes" aria-labelledby="routes-title">
-            <div className="section__head">
-              <h2 id="routes-title">What I do</h2>
-              <span className="label">Pick yours</span>
+            <div className="hero__stage">
+              <WorkbenchStage activeTab={activeTab} onSelectTab={setActiveTab} />
             </div>
-            <div className="plate routes">
-              {routes.map((route) => (
-                <article className="route" id={route.id} key={route.id}>
-                  <span className="item-no">{route.no}</span>
-                  <div>
-                    <h3>{route.title}</h3>
-                    <p>{route.problem}</p>
-                  </div>
-                  <div>
-                    <p>{route.answer}</p>
-                  </div>
+          </section>
+        </div>
+      </div>
+
+      <div className="wrap">
+        <main id="main">
+          <section className="section" id="work" aria-labelledby="work-title">
+            <div className="section__head">
+              <div>
+                <p className="eyebrow">What I do</p>
+                <h2 id="work-title">Three ways businesses bring me in</h2>
+              </div>
+              <p className="section__sub">
+                One person handles all three, so the advice you get comes from someone who still writes and runs the
+                code.
+              </p>
+            </div>
+
+            <div className="service-grid">
+              {SERVICES.map((item) => (
+                <article className="card service" id={item.id} key={item.id}>
+                  <span className="tag">{item.tag}</span>
+                  <h3>{item.title}</h3>
+                  <p>{item.body}</p>
                 </article>
               ))}
             </div>
           </section>
 
-          <section className="section" id="proof" aria-labelledby="proof-title">
+          <section className="section" id="experience" aria-labelledby="experience-title">
             <div className="section__head">
-              <h2 id="proof-title">Running today</h2>
-              <span className="label">Client portal</span>
-            </div>
-            <div className="item">
-              <figure className="plate plate--portal">
-                <PortalDemo />
-                <figcaption className="cap">Shown with demo data. The buttons work here; in the portal they open an email.</figcaption>
-              </figure>
               <div>
-                <table className="specs">
-                  <tbody>
-                    <tr>
-                      <th scope="row">What it is</th>
-                      <td>Where each client signs in and sees only their own material: packs, quotes, documents, invoices.</td>
-                    </tr>
-                    <tr>
-                      <th scope="row">Access</th>
-                      <td>Per client. Nobody sees another client's files.</td>
-                    </tr>
-                    <tr>
-                      <th scope="row">Email</th>
-                      <td>Sent by the system when a pack or invoice is ready.</td>
-                    </tr>
-                    <tr>
-                      <th scope="row">Built</th>
-                      <td>2026, by me, for Noventis</td>
-                    </tr>
-                  </tbody>
-                </table>
-                <p className="note">
-                  Also running: <a href="/labs">Labs</a>, nineteen experiments in code.
+                <p className="eyebrow">Previous work</p>
+                <h2 id="experience-title">Systems and engagements I have delivered</h2>
+              </div>
+              <p className="section__sub">
+                A cross-section of production software and consultancy work across commercial, operational, and
+                engineering teams.
+              </p>
+            </div>
+
+            <div className="work-grid">
+              {PREVIOUS_WORK.map((item) => (
+                <article className="card work-item" key={item.title}>
+                  <span className="work-item__sector">{item.sector}</span>
+                  <h3>{item.title}</h3>
+                  <p>{item.summary}</p>
+                </article>
+              ))}
+            </div>
+
+            <div className="labs-strip">
+              <div className="labs-strip__copy">
+                <span className="eyebrow">Noventis Labs</span>
+                <p>
+                  24 small browser experiments, algorithms, and simulations written from scratch to stay sharp.
                 </p>
+              </div>
+              <div className="labs-strip__links">
+                {LAB_HIGHLIGHTS.map((lab) => (
+                  <Link className="lab-chip" key={lab.id} to={`/labs?pick=${lab.id}`}>
+                    {lab.name}
+                  </Link>
+                ))}
+                <Link className="btn btn--secondary" to="/labs">
+                  Browse all 24
+                </Link>
               </div>
             </div>
           </section>
 
-          <section className="section" id="john" aria-labelledby="john-title">
+          <section className="section" id="about" aria-labelledby="about-title">
             <div className="section__head">
-              <h2 id="john-title">The person</h2>
-              <span className="label">One person</span>
-            </div>
-            <div className="maker">
-              <figure className="plate plate--portrait">
-                <img alt="John Byrne" height="275" src="/images/john-byrne.png" width="220" />
-                <figcaption className="cap">John Byrne</figcaption>
-              </figure>
               <div>
-                <h3>Noventis is me.</h3>
-                <p>
-                  <b>John Byrne.</b> Software Engineer, AI Expert, Fractional CTO.
-                </p>
-                <p>
-                  I have spent my career as a software engineer, then running engineering teams, then as a CTO. Automation and AI are what I point that experience at now.
-                </p>
-                <p>
-                  I came to AI after learning how software actually gets shipped and maintained, not the other way round. My work includes security, deployment, backups and maintenance.
-                </p>
-                <p>
-                  Noventis is where I do that work for a small number of outside clients. If it is not the right fit, I will say so and point you at someone who is.
-                </p>
-                <p>
-                  <a href="https://www.linkedin.com/in/jmbyrne/" rel="noreferrer" target="_blank">
-                    John on LinkedIn
+                <p className="eyebrow">About</p>
+                <h2 id="about-title">John Byrne</h2>
+              </div>
+              <p className="section__sub">Software Engineer, AI Expert, Fractional CTO.</p>
+            </div>
+
+            <div className="about-grid">
+              <aside className="about-aside">
+                <div className="portrait-frame">
+                  <img alt="John Byrne" height="280" src="/images/john-byrne.png" width="280" />
+                </div>
+                <div className="about-meta">
+                  <strong>John Byrne</strong>
+                  <span>East Midlands, UK</span>
+                  <a
+                    className="text-link"
+                    href="https://www.linkedin.com/in/jmbyrne/"
+                    rel="noreferrer"
+                    target="_blank"
+                  >
+                    LinkedIn profile
                   </a>
+                </div>
+              </aside>
+
+              <div className="about-body">
+                <p className="about-lead">
+                  I spent my career as a software engineer, then running engineering teams, then as a CTO. Through
+                  Noventis Digital I point that experience at custom software, practical AI adoption, and technical
+                  leadership for a small number of outside clients.
                 </p>
-                <table className="specs rules" aria-label="How I work">
-                  <tbody>
-                    {rules.map((item) => (
-                      <tr key={item.rule}>
-                        <th scope="row">{item.rule}</th>
-                        <td>{item.line}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <p>
+                  I came to AI after learning how software actually gets shipped and kept running in production, not the
+                  other way round. Security, backups, deployment, and sensible running costs are part of every build. If
+                  a project is not the right fit, I will say so early and point you towards someone better suited.
+                </p>
+
+                <div className="principles-grid" aria-label="How I work">
+                  {WAYS_OF_WORKING.map((item) => (
+                    <div className="principle" key={item.title}>
+                      <h3>{item.title}</h3>
+                      <p>{item.body}</p>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           </section>
 
           <section className="section" id="contact" aria-labelledby="contact-title">
-            <div className="section__head">
-              <h2 id="contact-title">Send a note</h2>
-              <span className="label">Enquiry form</span>
-            </div>
             <div className="enq">
               <div className="enq__text">
+                <p className="eyebrow">Contact</p>
+                <h2 id="contact-title">Send a note</h2>
                 <p>
-                  A short message saying what is going on will do. No obligation. It either ends with a clear next step or an honest &quot;this isn&apos;t for me, here&apos;s who you should talk to instead.&quot;
+                  A short message saying what you are trying to solve is plenty to start with. There is no obligation,
+                  and it ends either with a clear next step or an honest recommendation for someone better suited.
                 </p>
                 <p>
-                  Or email <a href="mailto:hello@noventisdigital.co.uk">hello@noventisdigital.co.uk</a> directly.
+                  Or email{' '}
+                  <a className="text-link" href="mailto:hello@noventisdigital.co.uk">
+                    hello@noventisdigital.co.uk
+                  </a>{' '}
+                  directly.
                 </p>
               </div>
 
               {formState === 'sent' ? (
-                <div className="plate sent" ref={statusRef} role="status" tabIndex={-1}>
-                  <span className="flag flag--inverse">Sent</span>
+                <div className="card sent" ref={statusRef} role="status" tabIndex={-1}>
+                  <span className="tag tag--ok">Sent</span>
                   <h3>Got it, thanks.</h3>
-                  <p>
-                    I read every note myself and reply from hello@noventisdigital.co.uk.
-                  </p>
+                  <p>I read every note myself and reply from hello@noventisdigital.co.uk.</p>
                 </div>
               ) : (
-                <form className="form" onSubmit={handleContactSubmit}>
+                <form className="card form" onSubmit={handleContactSubmit}>
                   <div className="form-grid">
                     <label className="field">
                       <span>Name</span>
@@ -281,7 +335,7 @@ export function HomePage() {
                       />
                     </label>
                     <label className="field field--wide">
-                      <span>Company</span>
+                      <span>Company (optional)</span>
                       <input
                         autoComplete="organization"
                         className="input"
@@ -305,7 +359,7 @@ export function HomePage() {
                       />
                     </label>
                     <label className="field field--wide">
-                      <span>What is going on?</span>
+                      <span>What are you trying to solve?</span>
                       <textarea
                         className="input"
                         id="contact-message"
@@ -320,18 +374,27 @@ export function HomePage() {
 
                   {formState === 'failed' ? (
                     <div className="status" ref={statusRef} role="alert" tabIndex={-1}>
-                      <span className="flag flag--inverse">Not sent</span>
-                      That did not send. Your message is still in the box above, so try again, or email me at{' '}
-                      <a href="mailto:hello@noventisdigital.co.uk">hello@noventisdigital.co.uk</a>.
+                      <span className="tag tag--warn">Not sent</span>
+                      <span>
+                        That did not go through. Your message is still in the box above, so try again or email{' '}
+                        <a className="text-link" href="mailto:hello@noventisdigital.co.uk">
+                          hello@noventisdigital.co.uk
+                        </a>
+                        .
+                      </span>
                     </div>
                   ) : null}
 
                   <div className="form-actions">
-                    <button className="btn" disabled={formState === 'sending'} type="submit">
-                      {formState === 'sending' ? 'Sending' : 'Send a note'}
+                    <button className="btn btn--primary" disabled={formState === 'sending'} type="submit">
+                      {formState === 'sending' ? 'Sending...' : 'Send a note'}
                     </button>
                     <p className="form-note">
-                      By sending this, you agree I can use your details to reply. See the <a href="/privacy">privacy policy</a>.
+                      By sending this, you agree I can use your details to reply. See the{' '}
+                      <Link className="text-link" to="/privacy">
+                        privacy policy
+                      </Link>
+                      .
                     </p>
                   </div>
                 </form>

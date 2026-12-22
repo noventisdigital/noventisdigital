@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Noventis - Semantic search preview</title>
+    <style>
+      :root {
+        --bg: #0a0a0d;
+        --text: #f1ece3;
+        --muted: #aca393;
+        --copper: #c4884d;
+      }
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .stage {
+        position: relative;
+        width: 100%;
+        height: 100vh;
+        overflow: hidden;
+        background:
+          radial-gradient(960px 560px at 42% 52%, rgba(196, 136, 77, 0.055), transparent 70%),
+          var(--bg);
+      }
+      canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+        cursor: crosshair;
+      }
+      .overlay {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+        align-items: center;
+        pointer-events: none;
+        padding: 4.5vh 2rem 0;
+        text-align: center;
+      }
+      .eyebrow {
+        text-transform: uppercase;
+        letter-spacing: 0.24em;
+        font-size: 0.72rem;
+        color: var(--muted);
+        margin: 0 0 0.5rem;
+      }
+      h1 {
+        font-family: Georgia, "Times New Roman", serif;
+        font-weight: 400;
+        font-size: clamp(1.4rem, 3vw, 2.35rem);
+        margin: 0;
+      }
+      .hud {
+        position: absolute;
+        bottom: 1.4rem;
+        left: 0;
+        right: 0;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.4rem 2.2rem;
+        padding: 0 1rem;
+        font-size: 0.72rem;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: rgba(172, 163, 147, 0.72);
+        pointer-events: none;
+      }
+      .hud strong {
+        color: var(--copper);
+        font-weight: 500;
+        letter-spacing: 0.1em;
+        font-variant-numeric: tabular-nums;
+      }
+      .hud .cap { color: rgba(172, 163, 147, 0.5); }
+      html.is-blue {
+        --bg: #0b1120;
+        --text: #e2e8f0;
+        --muted: #94a3b8;
+        --copper: #60a5fa;
+      }
+      html.is-blue .stage {
+        background:
+          radial-gradient(900px 520px at 45% 48%, rgba(59, 130, 246, 0.08), transparent 70%),
+          var(--bg);
+      }
+      html.is-blue .hud {
+        color: rgba(148, 163, 184, 0.82);
+      }
+      html.is-embed .overlay {
+        display: none;
+      }
+      html.is-embed .hud {
+        bottom: 0.7rem;
+        font-size: 0.66rem;
+        letter-spacing: 0.14em;
+        gap: 0.3rem 1.4rem;
+      }
+      html.is-embed .hud .cap {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <canvas id="c"></canvas>
+      <div class="overlay">
+        <p class="eyebrow">Preview · Semantic search</p>
+        <h1 id="tagline">Meaning as distance.</h1>
+      </div>
+      <div class="hud" id="hud">
+        <span>Documents <strong id="doc-count">32</strong></span>
+        <span>Top match <strong id="top-score">0.00</strong></span>
+        <span>Cluster <strong id="top-cluster">–</strong></span>
+        <span class="cap">Move or drag pointer to query · demo data</span>
+      </div>
+    </div>
+
+    <script>
+      (() => {
+        const canvas = document.getElementById('c')
+        const ctx = canvas.getContext('2d')
+        const stage = canvas.parentElement
+        const tagline = document.getElementById('tagline')
+        const hudEl = document.getElementById('hud')
+        const topScoreEl = document.getElementById('top-score')
+        const topClusterEl = document.getElementById('top-cluster')
+        const dpr = Math.min(window.devicePixelRatio || 1, 2)
+
+        const params = new URLSearchParams(window.location.search)
+        const isEmbed = params.get('embed') === '1'
+        const isBlue = params.get('accent') === 'blue'
+        if (isEmbed) document.documentElement.classList.add('is-embed')
+        if (isBlue) document.documentElement.classList.add('is-blue')
+
+        const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
+        const SANS = '-apple-system, system-ui, sans-serif'
+        const BONE = isBlue ? '226, 232, 240' : '241, 236, 227'
+        const MUTED = isBlue ? '148, 163, 184' : '172, 163, 147'
+        const COPPER = isBlue ? '96, 165, 250' : '196, 136, 77'
+        const PANEL_BG = isBlue ? '#111827' : '#0c0c10'
+        const PANEL_STROKE = isBlue ? 'rgba(148, 163, 184, 0.18)' : 'rgba(255, 245, 232, 0.08)'
+        const PILL_BG = isBlue ? 'rgba(11, 17, 32, 0.88)' : 'rgba(10, 10, 13, 0.85)'
+        const TOP_FILL = isBlue ? 'rgba(96, 165, 250, 0.12)' : 'rgba(196, 136, 77, 0.09)'
+
+        const CLUSTERS = [
+          { name: 'Finance', cx: 0.24, cy: 0.30 },
+          { name: 'Operations', cx: 0.72, cy: 0.28 },
+          { name: 'Security', cx: 0.28, cy: 0.74 },
+          { name: 'Delivery', cx: 0.74, cy: 0.73 },
+        ]
+
+        // 32 demo knowledge chunks placed in semantic cluster neighbourhoods (normalised 0..1)
+        const DOCS = [
+          // Finance
+          { c: 0, x: 0.16, y: 0.21, title: 'Invoice payment terms (30 days)', note: 'Standard UK BACS settlement window and reminders.' },
+          { c: 0, x: 0.28, y: 0.19, title: 'Quote revision workflow', note: 'How scope updates supersede an existing fixed-fee quote.' },
+          { c: 0, x: 0.35, y: 0.28, title: 'VAT and sole-trader billing', note: 'Line-item format for PDF invoices and numbering.' },
+          { c: 0, x: 0.22, y: 0.36, title: 'Overdue balance escalation', note: 'Polite follow-up schedule at 7, 14, and 28 days.' },
+          { c: 0, x: 0.13, y: 0.35, title: 'Subscription audit checklist', note: 'Spotting idle SaaS licences that cost more than custom code.' },
+          { c: 0, x: 0.31, y: 0.39, title: 'Fixed-fee milestone billing', note: 'Splitting delivery into reviewable 20-day blocks.' },
+          { c: 0, x: 0.20, y: 0.27, title: 'Expense re-billing rules', note: 'Cloud hosting and third-party API pass-through costs.' },
+          { c: 0, x: 0.37, y: 0.20, title: 'Annual software spend review', note: 'Comparing build-once tools against per-seat pricing.' },
+          // Operations
+          { c: 1, x: 0.63, y: 0.20, title: 'Spreadsheet import schema', note: 'Normalising messy UK dates, pence, and duplicate emails.' },
+          { c: 1, x: 0.77, y: 0.18, title: 'Staff onboarding checklist', note: 'First-day accounts, portal access, and role permissions.' },
+          { c: 1, x: 0.85, y: 0.26, title: 'Weekly supplier price sync', note: 'Replacing manual Monday re-keying with an automated job.' },
+          { c: 1, x: 0.68, y: 0.31, title: 'Exception quarantine queue', note: 'Flagging malformed rows instead of failing a whole batch.' },
+          { c: 1, x: 0.81, y: 0.36, title: 'Support triage routing', note: 'Classifying inbound notes before assigning an owner.' },
+          { c: 1, x: 0.59, y: 0.34, title: 'Weekly ops digest email', note: 'Plain summary of jobs run, rows fixed, and exceptions.' },
+          { c: 1, x: 0.74, y: 0.26, title: 'Approval sign-off trail', note: 'Recording who approved a pack and when.' },
+          { c: 1, x: 0.88, y: 0.34, title: 'Agency handover playbook', note: 'Taking ownership of repos, domains, and DNS records.' },
+          // Security
+          { c: 2, x: 0.17, y: 0.65, title: 'Nightly backup retention', note: 'Encrypted Postgres snapshots kept for 30 days off-site.' },
+          { c: 2, x: 0.29, y: 0.63, title: 'Row-level client isolation', note: 'Database policies ensuring clients never see other tenants.' },
+          { c: 2, x: 0.38, y: 0.72, title: 'Least-privilege API keys', note: 'Keeping service credentials inside edge functions only.' },
+          { c: 2, x: 0.22, y: 0.76, title: 'Audit log events', note: 'Recording sign-ins, uploads, downloads, and status flips.' },
+          { c: 2, x: 0.14, y: 0.82, title: 'Incident rollback steps', note: 'Restoring a verified snapshot and checking data parity.' },
+          { c: 2, x: 0.33, y: 0.83, title: 'GDPR enquiry retention', note: 'Deleting contact form records once a conversation closes.' },
+          { c: 2, x: 0.26, y: 0.70, title: 'Secret rotation schedule', note: 'Quarterly key rotation with zero client downtime.' },
+          { c: 2, x: 0.41, y: 0.80, title: 'AI prompt data boundaries', note: 'Keeping private client files out of model training pools.' },
+          // Delivery
+          { c: 3, x: 0.64, y: 0.65, title: 'Zero-downtime DB cutover', note: 'Dual write, backfill, shift reads, then retire old store.' },
+          { c: 3, x: 0.78, y: 0.64, title: 'Week-one working prototype', note: 'Validating workflows on real data before writing slides.' },
+          { c: 3, x: 0.86, y: 0.72, title: 'Prompt evaluation harness', note: 'Testing real business edge cases before every deploy.' },
+          { c: 3, x: 0.69, y: 0.76, title: 'Observability and alerts', note: 'Catching failed jobs and latency drift before staff notice.' },
+          { c: 3, x: 0.82, y: 0.82, title: 'Cost cap guardrails', note: 'Token budgets and rate limits per workflow.' },
+          { c: 3, x: 0.60, y: 0.81, title: 'Staging mirror setup', note: 'Testing migrations against anonymised production shape.' },
+          { c: 3, x: 0.75, y: 0.71, title: 'Runbook and handover pack', note: 'Plain-English docs so any engineer can pick it up.' },
+          { c: 3, x: 0.88, y: 0.80, title: 'Model drift review', note: 'Monthly accuracy check against human-reviewed samples.' },
+        ]
+
+        const QUERIES = [
+          { text: '"How long do we keep encrypted backups?"', x: 0.19, y: 0.69 },
+          { text: '"A client wants to change an existing quote"', x: 0.28, y: 0.24 },
+          { text: '"How do we switch databases without downtime?"', x: 0.67, y: 0.68 },
+          { text: '"Messy spreadsheet dates keep breaking imports"', x: 0.66, y: 0.25 },
+          { text: '"Can one client ever see another client’s files?"', x: 0.30, y: 0.67 },
+          { text: '"How do we keep AI running costs predictable?"', x: 0.82, y: 0.78 },
+        ]
+
+        const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
+        const lerp = (a, b, k) => a + (b - a) * k
+
+        let W = 0, H = 0
+        let mapBox = { x: 0, y: 0, w: 1, h: 1 }
+        let sideBox = null
+
+        let qIdx = 0
+        let qTimer = 0
+        const Q_HOLD_MS = 5200
+        let query = { x: QUERIES[0].x, y: QUERIES[0].y, tx: QUERIES[0].x, ty: QUERIES[0].y, label: QUERIES[0].text }
+        let manual = false
+        let manualIdle = 0
+        let pulse = 0
+        let ranked = []
+
+        // Precompute subtle within-cluster neighbourhood edges
+        const edges = []
+        for (let i = 0; i < DOCS.length; i++) {
+          for (let j = i + 1; j < DOCS.length; j++) {
+            if (DOCS[i].c !== DOCS[j].c) continue
+            const d = Math.hypot(DOCS[i].x - DOCS[j].x, DOCS[i].y - DOCS[j].y)
+            if (d < 0.16) edges.push([i, j, d])
+          }
+        }
+
+        function measure() {
+          const sr = stage.getBoundingClientRect()
+          const tr = tagline.getBoundingClientRect()
+          const hr = hudEl.getBoundingClientRect()
+          const top = isEmbed ? 12 : tr.bottom - sr.top + 16
+          const bottom = hr.top - sr.top - (isEmbed ? 10 : 14)
+          const pad = W < 540 ? 12 : isEmbed ? 14 : 26
+          const availW = W - pad * 2
+          const availH = Math.max(180, bottom - top)
+          if (availW >= 560) {
+            const sideW = clamp(availW * 0.38, 210, 320)
+            const gap = isEmbed ? 12 : 20
+            mapBox = { x: pad, y: top, w: availW - sideW - gap, h: availH }
+            sideBox = { x: mapBox.x + mapBox.w + gap, y: top, w: sideW, h: availH }
+          } else {
+            const sideH = clamp(availH * 0.34, 112, 152)
+            const gap = 10
+            mapBox = { x: pad, y: top, w: availW, h: Math.max(120, availH - sideH - gap) }
+            sideBox = { x: pad, y: mapBox.y + mapBox.h + gap, w: availW, h: sideH }
+          }
+        }
+
+        function resize() {
+          const r = stage.getBoundingClientRect()
+          W = Math.max(1, r.width)
+          H = Math.max(1, r.height)
+          canvas.width = Math.floor(W * dpr)
+          canvas.height = Math.floor(H * dpr)
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+          measure()
+        }
+
+        function toScreen(nx, ny) {
+          const mx = 22
+          const my = 26
+          return {
+            x: mapBox.x + mx + nx * (mapBox.w - mx * 2),
+            y: mapBox.y + my + ny * (mapBox.h - my * 2),
+          }
+        }
+
+        function fromScreen(px, py) {
+          const mx = 22
+          const my = 26
+          return {
+            x: clamp((px - mapBox.x - mx) / Math.max(1, mapBox.w - mx * 2), 0.04, 0.96),
+            y: clamp((py - mapBox.y - my) / Math.max(1, mapBox.h - my * 2), 0.04, 0.96),
+          }
+        }
+
+        function rr(x, y, w, h, r) {
+          r = Math.min(r, w / 2, h / 2)
+          ctx.beginPath()
+          ctx.moveTo(x + r, y)
+          ctx.arcTo(x + w, y, x + w, y + h, r)
+          ctx.arcTo(x + w, y + h, x, y + h, r)
+          ctx.arcTo(x, y + h, x, y, r)
+          ctx.arcTo(x, y, x + w, y, r)
+          ctx.closePath()
+        }
+
+        function fitText(text, maxW) {
+          if (ctx.measureText(text).width <= maxW) return text
+          let lo = 0, hi = text.length
+          while (lo < hi) {
+            const mid = (lo + hi + 1) >> 1
+            if (ctx.measureText(text.slice(0, mid) + '…').width <= maxW) lo = mid
+            else hi = mid - 1
+          }
+          return text.slice(0, lo) + '…'
+        }
+
+        function rankDocs() {
+          ranked = DOCS.map((doc, i) => {
+            const d = Math.hypot(doc.x - query.x, doc.y - query.y)
+            const score = clamp(Math.exp(-d * d * 7.5) * 0.97 + 0.02, 0.12, 0.98)
+            return { i, doc, d, score }
+          }).sort((a, b) => b.score - a.score)
+
+          if (ranked[0]) {
+            topScoreEl.textContent = ranked[0].score.toFixed(2)
+            topClusterEl.textContent = CLUSTERS[ranked[0].doc.c].name
+          }
+        }
+
+        function handlePointer(e) {
+          const rect = canvas.getBoundingClientRect()
+          const px = e.clientX - rect.left
+          const py = e.clientY - rect.top
+          if (px < mapBox.x || px > mapBox.x + mapBox.w || py < mapBox.y || py > mapBox.y + mapBox.h) return
+          const pt = fromScreen(px, py)
+          manual = true
+          manualIdle = 0
+          query.tx = pt.x
+          query.ty = pt.y
+          query.label = 'Custom query vector (pointer)'
+        }
+
+        canvas.addEventListener('pointerdown', (e) => {
+          handlePointer(e)
+          pulse = 0
+        })
+        canvas.addEventListener('pointermove', (e) => {
+          if (e.pointerType === 'mouse' || e.buttons > 0) handlePointer(e)
+        })
+
+        function tick(dt) {
+          pulse = (pulse + dt * 0.00055) % 1
+          if (manual) {
+            manualIdle += dt
+            if (manualIdle > 7500) {
+              manual = false
+              qTimer = Q_HOLD_MS
+            }
+          } else {
+            qTimer += dt
+            if (qTimer >= Q_HOLD_MS) {
+              qTimer = 0
+              qIdx = (qIdx + 1) % QUERIES.length
+              query.tx = QUERIES[qIdx].x
+              query.ty = QUERIES[qIdx].y
+              query.label = QUERIES[qIdx].text
+              pulse = 0
+            }
+          }
+          const k = 1 - Math.exp(-dt * 0.009)
+          query.x = lerp(query.x, query.tx, k)
+          query.y = lerp(query.y, query.ty, k)
+          rankDocs()
+        }
+
+        function drawMap() {
+          rr(mapBox.x, mapBox.y, mapBox.w, mapBox.h, 8)
+          ctx.fillStyle = PANEL_BG
+          ctx.fill()
+          ctx.strokeStyle = PANEL_STROKE
+          ctx.lineWidth = 1
+          ctx.stroke()
+
+          // Faint coordinate grid inside map
+          ctx.save()
+          rr(mapBox.x, mapBox.y, mapBox.w, mapBox.h, 8)
+          ctx.clip()
+          ctx.strokeStyle = 'rgba(241, 236, 227, 0.035)'
+          ctx.lineWidth = 1
+          for (let g = 1; g < 6; g++) {
+            const gx = mapBox.x + (mapBox.w * g) / 6
+            const gy = mapBox.y + (mapBox.h * g) / 6
+            ctx.beginPath(); ctx.moveTo(gx, mapBox.y); ctx.lineTo(gx, mapBox.y + mapBox.h); ctx.stroke()
+            ctx.beginPath(); ctx.moveTo(mapBox.x, gy); ctx.lineTo(mapBox.x + mapBox.w, gy); ctx.stroke()
+          }
+
+          // Cluster halos and labels
+          CLUSTERS.forEach((cl) => {
+            const p = toScreen(cl.cx, cl.cy)
+            const rad = Math.min(mapBox.w, mapBox.h) * 0.22
+            const grad = ctx.createRadialGradient(p.x, p.y, 4, p.x, p.y, rad)
+            grad.addColorStop(0, 'rgba(241, 236, 227, 0.04)')
+            grad.addColorStop(1, 'rgba(241, 236, 227, 0)')
+            ctx.fillStyle = grad
+            ctx.beginPath()
+            ctx.arc(p.x, p.y, rad, 0, Math.PI * 2)
+            ctx.fill()
+
+            ctx.font = `600 9.5px ${SANS}`
+            ctx.fillStyle = `rgba(${MUTED}, 0.42)`
+            ctx.textAlign = 'center'
+            ctx.textBaseline = 'middle'
+            ctx.fillText(cl.name.toUpperCase(), p.x, p.y - rad * 0.65)
+          })
+
+          // Cluster constellation lines
+          ctx.strokeStyle = `rgba(${BONE}, 0.06)`
+          ctx.lineWidth = 1
+          for (const [i, j] of edges) {
+            const a = toScreen(DOCS[i].x, DOCS[i].y)
+            const b = toScreen(DOCS[j].x, DOCS[j].y)
+            ctx.beginPath()
+            ctx.moveTo(a.x, a.y)
+            ctx.lineTo(b.x, b.y)
+            ctx.stroke()
+          }
+
+          const qp = toScreen(query.x, query.y)
+          const top3 = ranked.slice(0, 3)
+          const topIds = new Set(top3.map((r) => r.i))
+
+          // Sonar pulse from query vector
+          const ringR = 10 + pulse * Math.min(mapBox.w, mapBox.h) * 0.28
+          ctx.strokeStyle = `rgba(${COPPER}, ${(1 - pulse) * 0.42})`
+          ctx.lineWidth = 1.2
+          ctx.beginPath()
+          ctx.arc(qp.x, qp.y, ringR, 0, Math.PI * 2)
+          ctx.stroke()
+
+          // Cosine similarity rays to top 3 matches
+          top3.forEach((hit, rank) => {
+            const dp = toScreen(hit.doc.x, hit.doc.y)
+            const alpha = rank === 0 ? 0.9 : rank === 1 ? 0.62 : 0.4
+            ctx.strokeStyle = `rgba(${COPPER}, ${alpha})`
+            ctx.lineWidth = rank === 0 ? 1.8 : 1.2
+            ctx.beginPath()
+            ctx.moveTo(qp.x, qp.y)
+            ctx.lineTo(dp.x, dp.y)
+            ctx.stroke()
+
+            const mx = lerp(qp.x, dp.x, 0.52)
+            const my = lerp(qp.y, dp.y, 0.52)
+            ctx.font = `500 9.5px ${MONO}`
+            ctx.fillStyle = `rgba(${COPPER}, ${Math.min(1, alpha + 0.15)})`
+            ctx.textAlign = 'center'
+            ctx.textBaseline = 'middle'
+            ctx.fillText(hit.score.toFixed(2), mx, my - 7)
+          })
+
+          // Document nodes
+          DOCS.forEach((doc, i) => {
+            const p = toScreen(doc.x, doc.y)
+            const isTop = topIds.has(i)
+            const isBest = top3[0] && top3[0].i === i
+            if (isTop) {
+              ctx.fillStyle = `rgba(${COPPER}, ${isBest ? 0.28 : 0.16})`
+              ctx.beginPath()
+              ctx.arc(p.x, p.y, isBest ? 12 : 9, 0, Math.PI * 2)
+              ctx.fill()
+            }
+            ctx.fillStyle = isTop ? `rgb(${COPPER})` : `rgba(${BONE}, 0.55)`
+            ctx.beginPath()
+            ctx.arc(p.x, p.y, isBest ? 4.8 : isTop ? 3.8 : 2.6, 0, Math.PI * 2)
+            ctx.fill()
+          })
+
+          // Query vector node
+          ctx.fillStyle = `rgba(${BONE}, 0.18)`
+          ctx.beginPath()
+          ctx.arc(qp.x, qp.y, 13, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.fillStyle = `rgb(${BONE})`
+          ctx.strokeStyle = `rgb(${COPPER})`
+          ctx.lineWidth = 2
+          ctx.beginPath()
+          ctx.arc(qp.x, qp.y, 5.5, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.stroke()
+
+          // Active query pill at top-left of map
+          ctx.font = `500 10.5px ${MONO}`
+          const qText = fitText(query.label, mapBox.w - 36)
+          const qw = ctx.measureText(qText).width + 20
+          rr(mapBox.x + 12, mapBox.y + 10, qw, 24, 5)
+          ctx.fillStyle = PILL_BG
+          ctx.fill()
+          ctx.strokeStyle = `rgba(${COPPER}, 0.45)`
+          ctx.lineWidth = 1
+          ctx.stroke()
+          ctx.fillStyle = `rgba(${BONE}, 0.92)`
+          ctx.textAlign = 'left'
+          ctx.textBaseline = 'middle'
+          ctx.fillText(qText, mapBox.x + 22, mapBox.y + 22)
+          ctx.restore()
+        }
+
+        function drawSide() {
+          if (!sideBox) return
+          rr(sideBox.x, sideBox.y, sideBox.w, sideBox.h, 8)
+          ctx.fillStyle = PANEL_BG
+          ctx.fill()
+          ctx.strokeStyle = PANEL_STROKE
+          ctx.lineWidth = 1
+          ctx.stroke()
+
+          const pad = 14
+          const iw = sideBox.w - pad * 2
+          ctx.font = `600 9.5px ${SANS}`
+          ctx.fillStyle = `rgba(${MUTED}, 0.8)`
+          ctx.textAlign = 'left'
+          ctx.textBaseline = 'middle'
+          ctx.fillText('TOP 3 RETRIEVED CONTEXT', sideBox.x + pad, sideBox.y + 18)
+
+          const top3 = ranked.slice(0, 3)
+          const compact = sideBox.h < 185
+          const startY = sideBox.y + 32
+          const gap = compact ? 6 : 10
+          const cardH = Math.max(28, (sideBox.h - 42 - gap * 2) / 3)
+
+          top3.forEach((hit, idx) => {
+            const cy = startY + idx * (cardH + gap)
+            rr(sideBox.x + pad, cy, iw, cardH, 6)
+            ctx.fillStyle = idx === 0 ? TOP_FILL : 'rgba(241, 236, 227, 0.03)'
+            ctx.fill()
+            ctx.strokeStyle = idx === 0 ? `rgba(${COPPER}, 0.55)` : 'rgba(241, 236, 227, 0.09)'
+            ctx.lineWidth = 1
+            ctx.stroke()
+
+            const scoreStr = hit.score.toFixed(2)
+            ctx.font = `600 10.5px ${MONO}`
+            ctx.fillStyle = `rgb(${COPPER})`
+            ctx.textAlign = 'right'
+            ctx.fillText(scoreStr, sideBox.x + pad + iw - 10, cy + (compact ? cardH / 2 : 17))
+
+            ctx.textAlign = 'left'
+            ctx.font = `600 ${compact ? 11 : 12.5}px ${SANS}`
+            ctx.fillStyle = `rgba(${BONE}, 0.95)`
+            const titleMax = iw - 54
+            ctx.fillText(fitText(hit.doc.title, titleMax), sideBox.x + pad + 10, cy + (compact ? cardH / 2 : 17))
+
+            if (!compact && cardH >= 56) {
+              ctx.font = `400 11px ${SANS}`
+              ctx.fillStyle = `rgba(${MUTED}, 0.85)`
+              ctx.fillText(fitText(hit.doc.note, iw - 20), sideBox.x + pad + 10, cy + 38)
+            }
+            if (!compact && cardH >= 76) {
+              ctx.font = `500 9.5px ${MONO}`
+              ctx.fillStyle = `rgba(${MUTED}, 0.58)`
+              ctx.fillText(CLUSTERS[hit.doc.c].name.toUpperCase(), sideBox.x + pad + 10, cy + 58)
+            }
+          })
+        }
+
+        function draw() {
+          ctx.clearRect(0, 0, W, H)
+          drawMap()
+          drawSide()
+        }
+
+        let last = 0, raf = 0
+        function frame(now) {
+          raf = 0
+          if (document.hidden) return
+          const dt = Math.min(64, Math.max(0, now - last))
+          last = now
+          tick(dt)
+          draw()
+          raf = requestAnimationFrame(frame)
+        }
+
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden && !raf) {
+            last = performance.now()
+            raf = requestAnimationFrame(frame)
+          }
+        })
+        window.addEventListener('resize', resize)
+
+        resize()
+        rankDocs()
+        last = performance.now()
+        raf = requestAnimationFrame(frame)
+      })()
+    </script>
+  </body>
+</html>

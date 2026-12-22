@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Noventis - LRU cache preview</title>
+    <style>
+      :root {
+        --bg: #0a0a0d;
+        --text: #f1ece3;
+        --muted: #aca393;
+        --copper: #c4884d;
+      }
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .stage {
+        position: relative;
+        width: 100%;
+        height: 100vh;
+        overflow: hidden;
+        background:
+          radial-gradient(960px 560px at 50% 48%, rgba(196, 136, 77, 0.05), transparent 70%),
+          var(--bg);
+      }
+      canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: manipulation;
+        cursor: pointer;
+      }
+      .overlay {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+        align-items: center;
+        pointer-events: none;
+        padding: 4.5vh 2rem 0;
+        text-align: center;
+      }
+      .eyebrow {
+        text-transform: uppercase;
+        letter-spacing: 0.24em;
+        font-size: 0.72rem;
+        color: var(--muted);
+        margin: 0 0 0.5rem;
+      }
+      h1 {
+        font-family: Georgia, "Times New Roman", serif;
+        font-weight: 400;
+        font-size: clamp(1.4rem, 3vw, 2.35rem);
+        margin: 0;
+      }
+      .controls {
+        position: absolute;
+        bottom: 3.3rem;
+        left: 0;
+        right: 0;
+        display: flex;
+        justify-content: center;
+        gap: 0.6rem;
+        pointer-events: none;
+      }
+      .controls button {
+        pointer-events: auto;
+        padding: 5px 11px;
+        border: 1px solid rgba(241, 236, 227, 0.22);
+        border-radius: 4px;
+        background: rgba(10, 10, 13, 0.8);
+        color: var(--text);
+        font-family: inherit;
+        font-size: 0.68rem;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        cursor: pointer;
+        transition: border-color 140ms ease, color 140ms ease;
+      }
+      .controls button:hover {
+        border-color: var(--copper);
+        color: var(--copper);
+      }
+      .hud {
+        position: absolute;
+        bottom: 1.2rem;
+        left: 0;
+        right: 0;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.4rem 2rem;
+        padding: 0 1rem;
+        font-size: 0.72rem;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: rgba(172, 163, 147, 0.72);
+        pointer-events: none;
+      }
+      .hud strong {
+        color: var(--copper);
+        font-weight: 500;
+        letter-spacing: 0.1em;
+        font-variant-numeric: tabular-nums;
+      }
+      .hud .cap { color: rgba(172, 163, 147, 0.5); }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <canvas id="c"></canvas>
+      <div class="overlay">
+        <p class="eyebrow">Preview · LRU cache</p>
+        <h1 id="tagline">Remember the work you just did.</h1>
+      </div>
+      <div class="controls" id="controls">
+        <button id="btn-spike" type="button">Traffic spike</button>
+        <button id="btn-flush" type="button">Flush cache</button>
+      </div>
+      <div class="hud" id="hud">
+        <span>Hit rate <strong id="hit-rate">0%</strong></span>
+        <span>Avg latency <strong id="avg-ms">0 ms</strong></span>
+        <span>Evictions <strong id="evict-n">0</strong></span>
+        <span class="cap">Click stage for a cold-key burst · model</span>
+      </div>
+    </div>
+
+    <script>
+      (() => {
+        const canvas = document.getElementById('c')
+        const ctx = canvas.getContext('2d')
+        const stage = canvas.parentElement
+        const tagline = document.getElementById('tagline')
+        const controlsEl = document.getElementById('controls')
+        const hitEl = document.getElementById('hit-rate')
+        const avgEl = document.getElementById('avg-ms')
+        const evictEl = document.getElementById('evict-n')
+        const dpr = Math.min(window.devicePixelRatio || 1, 2)
+
+        const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
+        const SANS = '-apple-system, system-ui, sans-serif'
+        const BONE = '241, 236, 227'
+        const MUTED = '172, 163, 147'
+        const COPPER = '196, 136, 77'
+
+        const CAPACITY = 6
+        const KEYS = [
+          'price:uk', 'pack:104', 'user:me', 'inv:009', 'rates:fx', 'menu:nav',
+          'quote:42', 'stock:a1', 'stock:b7', 'audit:03', 'doc:spec', 'client:8',
+        ]
+
+        const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
+        const lerp = (a, b, k) => a + (b - a) * k
+        const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2)
+
+        let W = 0, H = 0, L = null
+        let cache = [] // [{ key, hits, flash }] MRU at 0
+        let packets = [] // animated requests
+        let latencyHist = [] // recent ms values for sparkline
+        let recentHits = [] // last 40 outcomes (1/0)
+        let evictions = 0
+        let evictedTag = null // { key, alpha }
+        let dbFlash = 0
+        let dbBusy = 0
+        let emitAcc = 0
+        let spikeLeft = 0
+        let hotOffset = 0
+        let shiftT = 0
+
+        function pickKey(forceCold) {
+          if (forceCold) {
+            const k = KEYS[(hotOffset + 6 + Math.floor(Math.random() * 6)) % KEYS.length]
+            return k
+          }
+          // Zipf-like skew towards the current 5 hot keys
+          const r = Math.random()
+          if (r < 0.78) return KEYS[(hotOffset + Math.floor(Math.random() * 5)) % KEYS.length]
+          return KEYS[(hotOffset + 5 + Math.floor(Math.random() * 7)) % KEYS.length]
+        }
+
+        function triggerSpike() {
+          hotOffset = (hotOffset + 5) % KEYS.length
+          spikeLeft = 18
+        }
+
+        function flushCache() {
+          cache = []
+          evictedTag = { key: 'flushed all', alpha: 1 }
+        }
+
+        function emit(forceCold) {
+          const key = pickKey(forceCold)
+          const hitIdx = cache.findIndex((entry) => entry.key === key)
+          const isHit = hitIdx >= 0
+          packets.push({
+            key,
+            isHit,
+            phase: 'toCache', // toCache -> hitReturn | toDb -> dbWait -> dbReturn
+            t: 0,
+            jitter: (Math.random() - 0.5) * 18,
+          })
+        }
+
+        function recordOutcome(isHit) {
+          recentHits.push(isHit ? 1 : 0)
+          if (recentHits.length > 40) recentHits.shift()
+          const ms = isHit ? 2 + Math.random() * 3 : 95 + Math.random() * 45 + dbBusy * 14
+          latencyHist.push(ms)
+          if (latencyHist.length > 64) latencyHist.shift()
+          const hits = recentHits.reduce((a, b) => a + b, 0)
+          const avg = latencyHist.reduce((a, b) => a + b, 0) / latencyHist.length
+          hitEl.textContent = `${Math.round((hits / recentHits.length) * 100)}%`
+          avgEl.textContent = `${Math.round(avg)} ms`
+          evictEl.textContent = String(evictions)
+        }
+
+        function touchCache(key) {
+          const i = cache.findIndex((e) => e.key === key)
+          if (i >= 0) {
+            const [entry] = cache.splice(i, 1)
+            entry.hits++
+            entry.flash = 1
+            cache.unshift(entry)
+          } else {
+            if (cache.length >= CAPACITY) {
+              const dead = cache.pop()
+              evictions++
+              evictedTag = { key: `evicted ${dead.key}`, alpha: 1 }
+            }
+            cache.unshift({ key, hits: 1, flash: 1 })
+          }
+        }
+
+        function measure() {
+          const sr = stage.getBoundingClientRect()
+          const tr = tagline.getBoundingClientRect()
+          const cr = controlsEl.getBoundingClientRect()
+          const top = tr.bottom - sr.top + 16
+          const bottom = cr.top - sr.top - 14
+          const pad = W < 540 ? 14 : 28
+          const aw = W - pad * 2
+          const ah = Math.max(180, bottom - top)
+
+          const narrow = aw < 620
+          const sparkH = narrow ? 56 : 74
+          const mainH = ah - sparkH - 14
+          const colW = narrow ? (aw - 14) / 2 : clamp(aw * 0.28, 170, 270)
+          const cacheBox = {
+            x: narrow ? pad : pad + aw * 0.14,
+            y: top + 34,
+            w: colW,
+            h: mainH - 34,
+          }
+          const dbBox = {
+            x: narrow ? pad + colW + 14 : pad + aw * 0.86 - colW,
+            y: top + 34 + (mainH - 34) * 0.2,
+            w: colW,
+            h: (mainH - 34) * 0.6,
+          }
+          const src = { x: cacheBox.x + cacheBox.w / 2 - 48, y: top, w: 96, h: 22 }
+          const spark = { x: pad, y: top + mainH + 14, w: aw, h: sparkH }
+          L = { cacheBox, dbBox, src, spark }
+        }
+
+        function resize() {
+          const r = stage.getBoundingClientRect()
+          W = Math.max(1, r.width)
+          H = Math.max(1, r.height)
+          canvas.width = Math.floor(W * dpr)
+          canvas.height = Math.floor(H * dpr)
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+          measure()
+        }
+
+        function rr(x, y, w, h, r) {
+          r = Math.min(r, w / 2, h / 2)
+          ctx.beginPath()
+          ctx.moveTo(x + r, y)
+          ctx.arcTo(x + w, y, x + w, y + h, r)
+          ctx.arcTo(x + w, y + h, x, y + h, r)
+          ctx.arcTo(x, y + h, x, y, r)
+          ctx.arcTo(x, y, x + w, y, r)
+          ctx.closePath()
+        }
+
+        function tick(dt) {
+          shiftT += dt
+          if (shiftT > 16000) {
+            shiftT = 0
+            hotOffset = (hotOffset + 3) % KEYS.length
+          }
+          const interval = spikeLeft > 0 ? 110 : 340
+          emitAcc += dt
+          while (emitAcc >= interval) {
+            emitAcc -= interval
+            if (spikeLeft > 0) {
+              spikeLeft--
+              emit(true)
+            } else {
+              emit(false)
+            }
+          }
+
+          dbBusy = 0
+          for (let i = packets.length - 1; i >= 0; i--) {
+            const p = packets[i]
+            p.t += dt
+            if (p.phase === 'toCache' && p.t >= 280) {
+              const liveHit = cache.some((e) => e.key === p.key)
+              p.isHit = liveHit
+              p.t = 0
+              if (liveHit) {
+                touchCache(p.key)
+                recordOutcome(true)
+                p.phase = 'hitReturn'
+              } else {
+                p.phase = 'toDb'
+              }
+            } else if (p.phase === 'hitReturn' && p.t >= 260) {
+              packets.splice(i, 1)
+            } else if (p.phase === 'toDb' && p.t >= 340) {
+              p.phase = 'dbWait'
+              p.t = 0
+              dbFlash = 1
+            } else if (p.phase === 'dbWait') {
+              dbBusy++
+              if (p.t >= 440) {
+                p.phase = 'dbReturn'
+                p.t = 0
+              }
+            } else if (p.phase === 'dbReturn' && p.t >= 320) {
+              touchCache(p.key)
+              recordOutcome(false)
+              packets.splice(i, 1)
+            }
+          }
+
+          cache.forEach((e) => { e.flash = Math.max(0, e.flash - dt / 380) })
+          dbFlash = Math.max(0, dbFlash - dt / 350)
+          if (evictedTag) {
+            evictedTag.alpha = Math.max(0, evictedTag.alpha - dt / 1800)
+            if (evictedTag.alpha <= 0) evictedTag = null
+          }
+        }
+
+        function draw() {
+          ctx.clearRect(0, 0, W, H)
+          if (!L) return
+          const { cacheBox, dbBox, src, spark } = L
+
+          // Source badge
+          rr(src.x, src.y, src.w, src.h, 11)
+          ctx.fillStyle = `rgba(${BONE}, 0.06)`
+          ctx.fill()
+          ctx.strokeStyle = `rgba(${BONE}, 0.25)`
+          ctx.lineWidth = 1
+          ctx.stroke()
+          ctx.font = `600 9.5px ${SANS}`
+          ctx.fillStyle = `rgba(${BONE}, 0.85)`
+          ctx.textAlign = 'center'
+          ctx.textBaseline = 'middle'
+          ctx.fillText('REQUESTS', src.x + src.w / 2, src.y + src.h / 2 + 0.5)
+
+          // Connector line cache <-> db
+          const cy = dbBox.y + dbBox.h / 2
+          ctx.strokeStyle = 'rgba(241, 236, 227, 0.1)'
+          ctx.setLineDash([4, 5])
+          ctx.beginPath()
+          ctx.moveTo(cacheBox.x + cacheBox.w, cy)
+          ctx.lineTo(dbBox.x, cy)
+          ctx.stroke()
+          ctx.setLineDash([])
+          ctx.font = `500 9px ${SANS}`
+          ctx.fillStyle = `rgba(${MUTED}, 0.55)`
+          ctx.fillText('CACHE MISS', (cacheBox.x + cacheBox.w + dbBox.x) / 2, cy - 10)
+
+          // LRU Cache panel
+          rr(cacheBox.x, cacheBox.y, cacheBox.w, cacheBox.h, 8)
+          ctx.fillStyle = '#0c0c10'
+          ctx.fill()
+          ctx.strokeStyle = 'rgba(255, 245, 232, 0.1)'
+          ctx.stroke()
+          ctx.font = `600 9.5px ${SANS}`
+          ctx.fillStyle = `rgba(${MUTED}, 0.85)`
+          ctx.textAlign = 'left'
+          ctx.fillText('LRU CACHE (2 MS)', cacheBox.x + 12, cacheBox.y + 15)
+          ctx.textAlign = 'right'
+          ctx.fillStyle = `rgba(${MUTED}, 0.5)`
+          ctx.fillText('MRU ↓ LRU', cacheBox.x + cacheBox.w - 12, cacheBox.y + 15)
+
+          const slotTop = cacheBox.y + 28
+          const slotGap = 6
+          const slotH = Math.max(18, (cacheBox.h - 38 - slotGap * (CAPACITY - 1)) / CAPACITY)
+          for (let s = 0; s < CAPACITY; s++) {
+            const sy = slotTop + s * (slotH + slotGap)
+            const entry = cache[s]
+            rr(cacheBox.x + 10, sy, cacheBox.w - 20, slotH, 5)
+            ctx.fillStyle = entry
+              ? `rgba(${COPPER}, ${0.06 + entry.flash * 0.22})`
+              : 'rgba(241, 236, 227, 0.02)'
+            ctx.fill()
+            ctx.strokeStyle = entry
+              ? `rgba(${entry.flash > 0.2 ? COPPER : BONE}, ${0.14 + entry.flash * 0.55})`
+              : 'rgba(241, 236, 227, 0.06)'
+            ctx.stroke()
+
+            if (entry) {
+              ctx.font = `500 11px ${MONO}`
+              ctx.fillStyle = `rgba(${BONE}, 0.92)`
+              ctx.textAlign = 'left'
+              ctx.fillText(entry.key, cacheBox.x + 18, sy + slotH / 2 + 0.5)
+              ctx.textAlign = 'right'
+              ctx.font = `500 10px ${MONO}`
+              ctx.fillStyle = `rgba(${COPPER}, 0.85)`
+              ctx.fillText(`×${entry.hits}`, cacheBox.x + cacheBox.w - 18, sy + slotH / 2 + 0.5)
+            } else {
+              ctx.font = `400 10px ${MONO}`
+              ctx.fillStyle = `rgba(${MUTED}, 0.3)`
+              ctx.textAlign = 'left'
+              ctx.fillText('empty slot', cacheBox.x + 18, sy + slotH / 2 + 0.5)
+            }
+          }
+
+          if (evictedTag) {
+            ctx.font = `500 10px ${MONO}`
+            ctx.fillStyle = `rgba(${COPPER}, ${evictedTag.alpha * 0.9})`
+            ctx.textAlign = 'center'
+            ctx.fillText(evictedTag.key, cacheBox.x + cacheBox.w / 2, cacheBox.y + cacheBox.h + 10)
+          }
+
+          // Database panel
+          rr(dbBox.x, dbBox.y, dbBox.w, dbBox.h, 8)
+          ctx.fillStyle = '#0c0c10'
+          ctx.fill()
+          ctx.strokeStyle = dbFlash > 0.05 ? `rgba(${COPPER}, ${0.15 + dbFlash * 0.65})` : 'rgba(255, 245, 232, 0.1)'
+          ctx.stroke()
+          ctx.font = `600 9.5px ${SANS}`
+          ctx.fillStyle = `rgba(${MUTED}, 0.85)`
+          ctx.textAlign = 'left'
+          ctx.fillText('DATABASE (120 MS)', dbBox.x + 12, dbBox.y + 15)
+
+          ctx.font = `300 ${Math.min(34, Math.max(18, dbBox.w * 0.16))}px ${SANS}`
+          ctx.fillStyle = dbBusy > 0 ? `rgb(${COPPER})` : `rgba(${BONE}, 0.78)`
+          ctx.textAlign = 'center'
+          ctx.fillText(String(dbBusy), dbBox.x + dbBox.w / 2, dbBox.y + dbBox.h / 2 + 2)
+          ctx.font = `500 9px ${SANS}`
+          ctx.fillStyle = `rgba(${MUTED}, 0.6)`
+          ctx.fillText('IN-FLIGHT QUERIES', dbBox.x + dbBox.w / 2, dbBox.y + dbBox.h / 2 + 24)
+
+          // Flying request packets
+          for (const p of packets) {
+            let x = 0, y = 0, col = BONE
+            if (p.phase === 'toCache') {
+              const k = ease(clamp(p.t / 280, 0, 1))
+              x = src.x + src.w / 2 + p.jitter * (1 - k * 0.5)
+              y = lerp(src.y + src.h, cacheBox.y + 10, k)
+            } else if (p.phase === 'hitReturn') {
+              const k = ease(clamp(p.t / 260, 0, 1))
+              x = src.x + src.w / 2 - 22 - k * 14
+              y = lerp(cacheBox.y + 14, src.y + src.h, k)
+              col = BONE
+            } else if (p.phase === 'toDb') {
+              const k = ease(clamp(p.t / 340, 0, 1))
+              x = lerp(cacheBox.x + cacheBox.w, dbBox.x, k)
+              y = cy - 10 + p.jitter * 0.35
+              col = COPPER
+            } else if (p.phase === 'dbWait') {
+              x = dbBox.x + dbBox.w / 2 + Math.cos(p.t * 0.015) * 16
+              y = dbBox.y + dbBox.h / 2 + Math.sin(p.t * 0.015) * 8
+              col = COPPER
+            } else {
+              const k = ease(clamp(p.t / 320, 0, 1))
+              x = lerp(dbBox.x, cacheBox.x + cacheBox.w, k)
+              y = cy + 12 + p.jitter * 0.25
+              col = COPPER
+            }
+            ctx.fillStyle = `rgba(${col}, 0.95)`
+            ctx.beginPath()
+            ctx.arc(x, y, col === COPPER ? 3.8 : 3.2, 0, Math.PI * 2)
+            ctx.fill()
+          }
+
+          // Latency sparkline
+          rr(spark.x, spark.y, spark.w, spark.h, 8)
+          ctx.fillStyle = '#0c0c10'
+          ctx.fill()
+          ctx.strokeStyle = 'rgba(255, 245, 232, 0.08)'
+          ctx.stroke()
+          ctx.font = `600 9px ${SANS}`
+          ctx.fillStyle = `rgba(${MUTED}, 0.72)`
+          ctx.textAlign = 'left'
+          ctx.fillText('RESPONSE LATENCY (MS)', spark.x + 12, spark.y + 14)
+
+          if (latencyHist.length > 1) {
+            const px0 = spark.x + 12
+            const pw = spark.w - 24
+            const py0 = spark.y + 22
+            const ph = spark.h - 30
+            ctx.strokeStyle = `rgb(${COPPER})`
+            ctx.lineWidth = 1.6
+            ctx.beginPath()
+            latencyHist.forEach((ms, i) => {
+              const x = px0 + (i / (latencyHist.length - 1)) * pw
+              const y = py0 + ph - clamp(ms / 180, 0, 1) * ph
+              if (i === 0) ctx.moveTo(x, y)
+              else ctx.lineTo(x, y)
+            })
+            ctx.stroke()
+          }
+        }
+
+        canvas.addEventListener('pointerdown', triggerSpike)
+        document.getElementById('btn-spike').addEventListener('click', (e) => {
+          e.stopPropagation()
+          triggerSpike()
+        })
+        document.getElementById('btn-flush').addEventListener('click', (e) => {
+          e.stopPropagation()
+          flushCache()
+        })
+
+        let last = 0, raf = 0
+        function frame(now) {
+          raf = 0
+          if (document.hidden) return
+          const dt = Math.min(64, Math.max(0, now - last))
+          last = now
+          tick(dt)
+          draw()
+          raf = requestAnimationFrame(frame)
+        }
+
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden && !raf) {
+            last = performance.now()
+            raf = requestAnimationFrame(frame)
+          }
+        })
+        window.addEventListener('resize', resize)
+
+        resize()
+        // Pre-seed two warm keys so activity is immediately readable
+        touchCache(KEYS[0])
+        touchCache(KEYS[1])
+        emit(false)
+        last = performance.now()
+        raf = requestAnimationFrame(frame)
+      })()
+    </script>
+  </body>
+</html>

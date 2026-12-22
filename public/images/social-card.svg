@@ -1,107 +1,227 @@
 <svg width="1200" height="630" viewBox="0 0 1200 630" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <rect width="1200" height="630" rx="40" fill="#0A0A0D"/>
-  <rect x="18" y="18" width="1164" height="594" rx="30" fill="url(#panel)"/>
+  <defs>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#0F172A" stroke-opacity="0.045" stroke-width="1"/>
+    </pattern>
+    <filter id="cardShadow" x="630" y="76" width="540" height="500" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#0F172A" flood-opacity="0.12"/>
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+    <clipPath id="wbClip">
+      <rect x="656" y="96" width="484" height="438" rx="14"/>
+    </clipPath>
+    <radialGradient id="stageGlow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(898 310) scale(240 160)">
+      <stop stop-color="#3B82F6" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#3B82F6" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
 
-  <g opacity="0.95">
-    <circle cx="864" cy="318" r="236" fill="url(#glow)"/>
-    <circle cx="864" cy="318" r="74" stroke="url(#ring1)" stroke-width="1.6"/>
-    <circle cx="864" cy="318" r="126" stroke="url(#ring2)" stroke-width="1.3"/>
-    <circle cx="864" cy="318" r="188" stroke="url(#ring3)" stroke-width="1" stroke-dasharray="7 10"/>
-    <circle cx="864" cy="318" r="246" stroke="url(#ring4)" stroke-width="0.8" stroke-dasharray="4 14"/>
-    <circle cx="864" cy="318" r="5.5" fill="#F1ECE3"/>
-    <circle cx="864" cy="244" r="3.5" fill="#E8DDCE" opacity="0.85"/>
-    <circle cx="938" cy="318" r="3.5" fill="#E8DDCE" opacity="0.72"/>
-    <circle cx="810" cy="402" r="3" fill="#8DA4D2" opacity="0.65"/>
-    <circle cx="1002" cy="244" r="3" fill="#8DA4D2" opacity="0.55"/>
-  </g>
+  <!-- Crisp drafting-grid white backdrop -->
+  <rect width="1200" height="630" fill="#FFFFFF"/>
+  <rect width="1200" height="630" fill="url(#grid)"/>
 
-  <g opacity="0.32">
-    <path d="M0 108H1200" stroke="url(#gridH)"/>
-    <path d="M0 234H1200" stroke="url(#gridH)"/>
-    <path d="M0 360H1200" stroke="url(#gridH)"/>
-    <path d="M0 486H1200" stroke="url(#gridH)"/>
-    <path d="M156 0V630" stroke="url(#gridV)"/>
-    <path d="M312 0V630" stroke="url(#gridV)"/>
-    <path d="M468 0V630" stroke="url(#gridV)"/>
-    <path d="M624 0V630" stroke="url(#gridV)"/>
-    <path d="M780 0V630" stroke="url(#gridV)"/>
-    <path d="M936 0V630" stroke="url(#gridV)"/>
-    <path d="M1092 0V630" stroke="url(#gridV)"/>
-  </g>
+  <!-- Subtle top accent bar -->
+  <rect width="1200" height="4" fill="#2563EB"/>
 
-  <circle cx="108" cy="92" r="8" fill="#C4884D"/>
-  <circle cx="108" cy="92" r="16" fill="#C4884D" fill-opacity="0.18"/>
-
-  <text x="138" y="81" fill="#F1ECE3" font-size="17" font-weight="700" font-family="Manrope, Arial, sans-serif" letter-spacing="0.28em">
+  <!-- Top-left Noventis Digital lockup -->
+  <rect x="64" y="56" width="22" height="22" rx="6" fill="#EFF6FF"/>
+  <rect x="69" y="61" width="12" height="12" rx="3" fill="#2563EB"/>
+  <text x="98" y="67" fill="#0F172A" font-size="15" font-weight="700" font-family="Manrope, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" letter-spacing="0.24em">
     NOVENTIS
   </text>
-  <text x="138" y="108" fill="#ACA393" font-size="16" font-weight="500" font-family="Manrope, Arial, sans-serif">
-    Fractional CTO and AI build partner.
+  <text x="98" y="88" fill="#64748B" font-size="13.5" font-weight="500" font-family="Manrope, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
+    Software Engineering, AI Transformation and IT Leadership
   </text>
 
-  <text x="108" y="192" fill="#C4884D" font-size="13" font-weight="700" font-family="Manrope, Arial, sans-serif" letter-spacing="0.24em">
-    AI STRATEGY • TECHNICAL LEADERSHIP • DELIVERY
+  <!-- Status pill -->
+  <rect x="64" y="144" width="368" height="32" rx="16" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+  <circle cx="82" cy="160" r="4" fill="#16A34A"/>
+  <text x="96" y="164.5" fill="#475569" font-size="12.5" font-weight="500" font-family="Consolas, ui-monospace, SFMono-Regular, monospace">
+    John Byrne · Software Engineer &amp; Fractional CTO
   </text>
 
-  <text x="108" y="280" fill="#F1ECE3" font-size="68" font-weight="600" font-family="Fraunces, Georgia, serif">
-    Most AI consultants
+  <!-- Display headline -->
+  <text x="64" y="246" fill="#0F172A" font-size="54" font-weight="700" font-family="Manrope, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" letter-spacing="-0.03em">
+    Software built for
   </text>
-  <text x="108" y="350" fill="#F1ECE3" font-size="68" font-weight="600" font-family="Fraunces, Georgia, serif">
-    ship slides.
+  <text x="64" y="308" fill="#0F172A" font-size="54" font-weight="700" font-family="Manrope, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" letter-spacing="-0.03em">
+    how your team
   </text>
-  <text x="108" y="420" fill="#F1ECE3" font-size="68" font-weight="600" font-family="Fraunces, Georgia, serif">
-    I ship software.
-  </text>
-
-  <text x="108" y="495" fill="#D4CBBB" font-size="24" font-weight="500" font-family="Manrope, Arial, sans-serif">
-    Fractional CTO, AI strategy, and hands-on engineering
-  </text>
-  <text x="108" y="528" fill="#D4CBBB" font-size="24" font-weight="500" font-family="Manrope, Arial, sans-serif">
-    for companies that need technical judgment and delivery.
+  <text x="64" y="370" fill="#0F172A" font-size="54" font-weight="700" font-family="Manrope, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" letter-spacing="-0.03em">
+    actually works.
   </text>
 
-  <rect x="108" y="559" width="302" height="1" fill="#312922"/>
-  <text x="108" y="592" fill="#F1ECE3" font-size="22" font-weight="600" font-family="Manrope, Arial, sans-serif">
+  <!-- Supporting copy -->
+  <text x="64" y="424" fill="#475569" font-size="19.5" font-weight="400" font-family="Manrope, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
+    Internal tools that replace manual work, practical AI
+  </text>
+  <text x="64" y="454" fill="#475569" font-size="19.5" font-weight="400" font-family="Manrope, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
+    in daily use, and part-time CTO leadership.
+  </text>
+
+  <!-- Bottom rule & URL -->
+  <line x1="64" y1="518" x2="592" y2="518" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="64" y="556" fill="#0F172A" font-size="18" font-weight="700" font-family="Manrope, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
     noventisdigital.co.uk
   </text>
+  <text x="258" y="556" fill="#64748B" font-size="16" font-weight="500" font-family="Manrope, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
+    · East Midlands, UK
+  </text>
 
-  <defs>
-    <linearGradient id="panel" x1="600" y1="18" x2="600" y2="612" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#111117"/>
-      <stop offset="1" stop-color="#0D0D11"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(864 318) scale(236)">
-      <stop stop-color="#D6AE82" stop-opacity="0.26"/>
-      <stop offset="0.52" stop-color="#D6AE82" stop-opacity="0.08"/>
-      <stop offset="1" stop-color="#D6AE82" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="ring1" x1="790" y1="244" x2="938" y2="392" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#F1ECE3"/>
-      <stop offset="1" stop-color="#A48668"/>
-    </linearGradient>
-    <linearGradient id="ring2" x1="738" y1="192" x2="990" y2="444" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#E8DDCE" stop-opacity="0.85"/>
-      <stop offset="1" stop-color="#7A6855" stop-opacity="0.36"/>
-    </linearGradient>
-    <linearGradient id="ring3" x1="676" y1="130" x2="1052" y2="506" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#8DA4D2" stop-opacity="0.48"/>
-      <stop offset="1" stop-color="#E8DDCE" stop-opacity="0.22"/>
-    </linearGradient>
-    <linearGradient id="ring4" x1="618" y1="72" x2="1110" y2="564" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#E8DDCE" stop-opacity="0.16"/>
-      <stop offset="1" stop-color="#8DA4D2" stop-opacity="0.14"/>
-    </linearGradient>
-    <linearGradient id="gridH" x1="0" y1="0.5" x2="1200" y2="0.5" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#F5EDE0" stop-opacity="0"/>
-      <stop offset="0.25" stop-color="#F5EDE0" stop-opacity="0.09"/>
-      <stop offset="0.75" stop-color="#F5EDE0" stop-opacity="0.06"/>
-      <stop offset="1" stop-color="#F5EDE0" stop-opacity="0"/>
-    </linearGradient>
-    <linearGradient id="gridV" x1="0.5" y1="0" x2="0.5" y2="630" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#F5EDE0" stop-opacity="0"/>
-      <stop offset="0.25" stop-color="#F5EDE0" stop-opacity="0.08"/>
-      <stop offset="0.75" stop-color="#F5EDE0" stop-opacity="0.05"/>
-      <stop offset="1" stop-color="#F5EDE0" stop-opacity="0"/>
-    </linearGradient>
-  </defs>
+  <!-- Right-side Live Workbench Window -->
+  <g filter="url(#cardShadow)">
+    <g clip-path="url(#wbClip)">
+      <!-- Window base -->
+      <rect x="656" y="96" width="484" height="438" fill="#FFFFFF"/>
+
+      <!-- Toolbar -->
+      <rect x="656" y="96" width="484" height="48" fill="#F8FAFC"/>
+      <line x1="656" y1="144" x2="1140" y2="144" stroke="#E2E8F0" stroke-width="1"/>
+
+      <!-- Tabs -->
+      <rect x="670" y="106" width="156" height="28" rx="7" fill="#2563EB"/>
+      <text x="682" y="124" fill="#FFFFFF" font-size="12" font-weight="600" font-family="Manrope, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
+        Spreadsheet → System
+      </text>
+      <text x="838" y="124" fill="#475569" font-size="12" font-weight="600" font-family="Manrope, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
+        Semantic search
+      </text>
+      <text x="954" y="124" fill="#475569" font-size="12" font-weight="600" font-family="Manrope, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
+        DB cutover
+      </text>
+      <text x="1056" y="124" fill="#64748B" font-size="11" font-weight="500" font-family="Consolas, ui-monospace, SFMono-Regular, monospace">
+        24 in Labs
+      </text>
+
+      <!-- Dark slate instrument stage -->
+      <rect x="656" y="144" width="484" height="348" fill="#0B1120"/>
+      <rect x="656" y="144" width="484" height="348" fill="url(#stageGlow)"/>
+
+      <!-- Left panel: Spreadsheet -->
+      <rect x="672" y="164" width="174" height="264" rx="7" fill="#111827" stroke="#94A3B8" stroke-opacity="0.2" stroke-width="1"/>
+      <text x="684" y="184" fill="#94A3B8" font-size="9.5" font-weight="600" font-family="Manrope, Arial, sans-serif" letter-spacing="0.14em">
+        SPREADSHEET
+      </text>
+      <text x="684" y="203" fill="#64748B" font-size="8.5" font-weight="600" font-family="Manrope, Arial, sans-serif" letter-spacing="0.08em">
+        NAME
+      </text>
+      <text x="790" y="203" fill="#64748B" font-size="8.5" font-weight="600" font-family="Manrope, Arial, sans-serif" letter-spacing="0.08em">
+        BALANCE
+      </text>
+
+      <!-- Spreadsheet rows -->
+      <text x="684" y="226" fill="#94A3B8" fill-opacity="0.45" font-size="10.5" font-family="Consolas, ui-monospace, monospace">Hazel Thimble</text>
+      <text x="836" y="226" text-anchor="end" fill="#94A3B8" fill-opacity="0.45" font-size="10.5" font-family="Consolas, ui-monospace, monospace">£1,240</text>
+
+      <text x="684" y="248" fill="#94A3B8" fill-opacity="0.45" font-size="10.5" font-family="Consolas, ui-monospace, monospace">Rowan Quill</text>
+      <text x="836" y="248" text-anchor="end" fill="#94A3B8" fill-opacity="0.45" font-size="10.5" font-family="Consolas, ui-monospace, monospace">890.00</text>
+
+      <!-- Active moving row highlight -->
+      <rect x="673" y="258" width="172" height="22" fill="#E2E8F0" fill-opacity="0.07"/>
+      <rect x="673" y="258" width="2.5" height="22" fill="#60A5FA"/>
+      <text x="684" y="273" fill="#F1F5F9" font-size="10.5" font-family="Consolas, ui-monospace, monospace">QUIN MOSSBY··</text>
+      <text x="836" y="273" text-anchor="end" fill="#F1F5F9" font-size="10.5" font-family="Consolas, ui-monospace, monospace">£2,450</text>
+
+      <text x="684" y="295" fill="#60A5FA" fill-opacity="0.72" font-size="10.5" font-family="Consolas, ui-monospace, monospace">Bryony (no @)</text>
+      <text x="836" y="295" text-anchor="end" fill="#60A5FA" fill-opacity="0.72" font-size="10.5" font-family="Consolas, ui-monospace, monospace">410.50</text>
+
+      <text x="684" y="317" fill="#E2E8F0" fill-opacity="0.82" font-size="10.5" font-family="Consolas, ui-monospace, monospace">Marlow Harrow</text>
+      <text x="836" y="317" text-anchor="end" fill="#E2E8F0" fill-opacity="0.82" font-size="10.5" font-family="Consolas, ui-monospace, monospace">1,085</text>
+
+      <text x="684" y="339" fill="#E2E8F0" fill-opacity="0.82" font-size="10.5" font-family="Consolas, ui-monospace, monospace">Tamsin Tallow</text>
+      <text x="836" y="339" text-anchor="end" fill="#E2E8F0" fill-opacity="0.82" font-size="10.5" font-family="Consolas, ui-monospace, monospace">£640.20</text>
+
+      <text x="684" y="361" fill="#E2E8F0" fill-opacity="0.82" font-size="10.5" font-family="Consolas, ui-monospace, monospace">Wren Fallow</text>
+      <text x="836" y="361" text-anchor="end" fill="#E2E8F0" fill-opacity="0.82" font-size="10.5" font-family="Consolas, ui-monospace, monospace">£3,120</text>
+
+      <text x="684" y="383" fill="#E2E8F0" fill-opacity="0.82" font-size="10.5" font-family="Consolas, ui-monospace, monospace">Idris Orchard</text>
+      <text x="836" y="383" text-anchor="end" fill="#E2E8F0" fill-opacity="0.82" font-size="10.5" font-family="Consolas, ui-monospace, monospace">745.00</text>
+
+      <text x="684" y="405" fill="#E2E8F0" fill-opacity="0.82" font-size="10.5" font-family="Consolas, ui-monospace, monospace">Carys Ashdown</text>
+      <text x="836" y="405" text-anchor="end" fill="#E2E8F0" fill-opacity="0.82" font-size="10.5" font-family="Consolas, ui-monospace, monospace">£1,910</text>
+
+      <!-- Middle pipeline column -->
+      <line x1="898" y1="196" x2="898" y2="394" stroke="#E2E8F0" stroke-opacity="0.14" stroke-width="1"/>
+      <circle cx="898" cy="212" r="2.5" fill="#E2E8F0" fill-opacity="0.7"/>
+      <text x="898" y="227" text-anchor="middle" fill="#94A3B8" font-size="8" font-weight="600" font-family="Manrope, Arial, sans-serif" letter-spacing="0.12em">TRIM</text>
+
+      <circle cx="898" cy="256" r="2.5" fill="#E2E8F0" fill-opacity="0.7"/>
+      <text x="898" y="271" text-anchor="middle" fill="#94A3B8" font-size="8" font-weight="600" font-family="Manrope, Arial, sans-serif" letter-spacing="0.12em">PARSE</text>
+
+      <!-- Active flying chip on stage 3 -->
+      <circle cx="898" cy="300" r="3.5" fill="#60A5FA"/>
+      <rect x="852" y="284" width="92" height="36" rx="6" fill="#1E293B" stroke="#60A5FA" stroke-width="1.2"/>
+      <text x="860" y="298" fill="#60A5FA" font-size="8" font-weight="700" font-family="Manrope, Arial, sans-serif" letter-spacing="0.1em">PARSE MONEY</text>
+      <text x="860" y="312" fill="#F1F5F9" font-size="10" font-family="Consolas, ui-monospace, monospace">245000 p</text>
+
+      <circle cx="898" cy="346" r="2.5" fill="#94A3B8" fill-opacity="0.55"/>
+      <text x="898" y="361" text-anchor="middle" fill="#94A3B8" fill-opacity="0.6" font-size="8" font-weight="600" font-family="Manrope, Arial, sans-serif" letter-spacing="0.12em">VALIDATE</text>
+
+      <circle cx="898" cy="384" r="2.5" fill="#94A3B8" fill-opacity="0.55"/>
+      <text x="898" y="399" text-anchor="middle" fill="#94A3B8" fill-opacity="0.6" font-size="8" font-weight="600" font-family="Manrope, Arial, sans-serif" letter-spacing="0.12em">DEDUPE</text>
+
+      <!-- Right panel: Clean System -->
+      <rect x="950" y="164" width="174" height="264" rx="7" fill="#111827" stroke="#94A3B8" stroke-opacity="0.2" stroke-width="1"/>
+      <text x="962" y="184" fill="#94A3B8" font-size="9.5" font-weight="600" font-family="Manrope, Arial, sans-serif" letter-spacing="0.14em">
+        SYSTEM
+      </text>
+      <text x="962" y="203" fill="#64748B" font-size="8.5" font-weight="600" font-family="Manrope, Arial, sans-serif">
+        customer · iso date · pence
+      </text>
+
+      <!-- Clean rows -->
+      <text x="962" y="226" fill="#E2E8F0" font-size="10.5" font-family="Consolas, ui-monospace, monospace">Hazel Thimble</text>
+      <text x="1114" y="226" text-anchor="end" fill="#E2E8F0" font-size="10.5" font-family="Consolas, ui-monospace, monospace">124000</text>
+
+      <text x="962" y="248" fill="#E2E8F0" font-size="10.5" font-family="Consolas, ui-monospace, monospace">Rowan Quill</text>
+      <text x="1114" y="248" text-anchor="end" fill="#E2E8F0" font-size="10.5" font-family="Consolas, ui-monospace, monospace">89000</text>
+
+      <text x="962" y="270" fill="#E2E8F0" font-size="10.5" font-family="Consolas, ui-monospace, monospace">Kit Lantern</text>
+      <text x="1114" y="270" text-anchor="end" fill="#E2E8F0" font-size="10.5" font-family="Consolas, ui-monospace, monospace">315000</text>
+
+      <text x="962" y="292" fill="#E2E8F0" font-size="10.5" font-family="Consolas, ui-monospace, monospace">Linden Reed</text>
+      <text x="1114" y="292" text-anchor="end" fill="#E2E8F0" font-size="10.5" font-family="Consolas, ui-monospace, monospace">42800</text>
+
+      <text x="962" y="314" fill="#E2E8F0" font-size="10.5" font-family="Consolas, ui-monospace, monospace">Perry Bramble</text>
+      <text x="1114" y="314" text-anchor="end" fill="#E2E8F0" font-size="10.5" font-family="Consolas, ui-monospace, monospace">190400</text>
+
+      <!-- Rejected sub-box -->
+      <line x1="951" y1="352" x2="1123" y2="352" stroke="#94A3B8" stroke-opacity="0.18" stroke-width="1"/>
+      <text x="962" y="370" fill="#60A5FA" font-size="9" font-weight="600" font-family="Manrope, Arial, sans-serif" letter-spacing="0.14em">
+        REJECTED
+      </text>
+      <text x="962" y="391" fill="#60A5FA" fill-opacity="0.9" font-size="10" font-family="Consolas, ui-monospace, monospace">
+        row 4 · email has no @
+      </text>
+      <text x="962" y="409" fill="#60A5FA" fill-opacity="0.72" font-size="10" font-family="Consolas, ui-monospace, monospace">
+        row 9 · duplicate entry
+      </text>
+
+      <!-- Bottom HUD row inside dark stage -->
+      <text x="672" y="452" fill="#94A3B8" font-size="10" font-family="Consolas, ui-monospace, monospace">
+        row 3 · Quin Mossby · fixed casing, trimmed spaces
+      </text>
+      <text x="744" y="476" fill="#94A3B8" font-size="10.5" font-weight="600" font-family="Manrope, Arial, sans-serif" letter-spacing="0.14em">
+        MIGRATED <tspan fill="#60A5FA">24</tspan>
+      </text>
+      <text x="866" y="476" fill="#94A3B8" font-size="10.5" font-weight="600" font-family="Manrope, Arial, sans-serif" letter-spacing="0.14em">
+        FIXED <tspan fill="#60A5FA">11</tspan>
+      </text>
+      <text x="954" y="476" fill="#94A3B8" font-size="10.5" font-weight="600" font-family="Manrope, Arial, sans-serif" letter-spacing="0.14em">
+        REJECTED <tspan fill="#60A5FA">2</tspan>
+      </text>
+
+      <!-- Bottom window caption bar -->
+      <rect x="656" y="492" width="484" height="42" fill="#F8FAFC"/>
+      <line x1="656" y1="492" x2="1140" y2="492" stroke="#E2E8F0" stroke-width="1"/>
+      <text x="674" y="517" fill="#475569" font-size="11.5" font-weight="500" font-family="Manrope, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif">
+        Messy spreadsheet rows cleaned and validated in real time.
+      </text>
+      <text x="1122" y="517" text-anchor="end" fill="#2563EB" font-size="11.5" font-weight="600" font-family="Consolas, ui-monospace, monospace">
+        /labs
+      </text>
+    </g>
+    <!-- Crisp outer window border -->
+    <rect x="656" y="96" width="484" height="438" rx="14" stroke="#CBD5E1" stroke-width="1.5"/>
+  </g>
 </svg>

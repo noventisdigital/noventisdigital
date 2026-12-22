@@ -73,7 +73,7 @@ function updateRouteMetadata(pathname: string) {
       : {
           title: 'Noventis Digital | Software Engineering, AI Transformation and IT Leadership',
           description:
-            'Something needs building, AI needs adopting, or technology needs someone to run it. One person answers all three. Noventis Digital is John Byrne, East Midlands, UK.',
+            'Software built for how your team actually works. Custom internal tools, practical AI adoption, and fractional CTO support from John Byrne at Noventis Digital, East Midlands, UK.',
           robots: 'index,follow',
           canonicalPath: '/',
         }
@@ -145,6 +145,12 @@ function RouteMetadata() {
   useEffect(() => {
     updateRouteMetadata(location.pathname)
   }, [location.pathname])
+
+  useEffect(() => {
+    if (!location.hash) {
+      window.scrollTo(0, 0)
+    }
+  }, [location.pathname, location.hash])
 
   return null
 }

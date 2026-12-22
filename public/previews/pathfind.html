@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Noventis - A* vs Dijkstra preview</title>
+    <style>
+      :root {
+        --bg: #0a0a0d;
+        --text: #f1ece3;
+        --muted: #aca393;
+        --copper: #c4884d;
+      }
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .stage {
+        position: relative;
+        width: 100%;
+        height: 100vh;
+        overflow: hidden;
+        background:
+          radial-gradient(960px 560px at 50% 50%, rgba(196, 136, 77, 0.05), transparent 70%),
+          var(--bg);
+      }
+      canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+        cursor: crosshair;
+      }
+      .overlay {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+        align-items: center;
+        pointer-events: none;
+        padding: 4.5vh 2rem 0;
+        text-align: center;
+      }
+      .eyebrow {
+        text-transform: uppercase;
+        letter-spacing: 0.24em;
+        font-size: 0.72rem;
+        color: var(--muted);
+        margin: 0 0 0.5rem;
+      }
+      h1 {
+        font-family: Georgia, "Times New Roman", serif;
+        font-weight: 400;
+        font-size: clamp(1.4rem, 3vw, 2.35rem);
+        margin: 0;
+      }
+      .controls {
+        position: absolute;
+        bottom: 3.3rem;
+        left: 0;
+        right: 0;
+        display: flex;
+        justify-content: center;
+        gap: 0.6rem;
+        pointer-events: none;
+      }
+      .controls button {
+        pointer-events: auto;
+        padding: 5px 11px;
+        border: 1px solid rgba(241, 236, 227, 0.22);
+        border-radius: 4px;
+        background: rgba(10, 10, 13, 0.8);
+        color: var(--text);
+        font-family: inherit;
+        font-size: 0.68rem;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        cursor: pointer;
+        transition: border-color 140ms ease, color 140ms ease;
+      }
+      .controls button:hover {
+        border-color: var(--copper);
+        color: var(--copper);
+      }
+      .hud {
+        position: absolute;
+        bottom: 1.2rem;
+        left: 0;
+        right: 0;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.4rem 2rem;
+        padding: 0 1rem;
+        font-size: 0.72rem;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: rgba(172, 163, 147, 0.72);
+        pointer-events: none;
+      }
+      .hud strong {
+        color: var(--copper);
+        font-weight: 500;
+        letter-spacing: 0.1em;
+        font-variant-numeric: tabular-nums;
+      }
+      .hud .cap { color: rgba(172, 163, 147, 0.5); }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <canvas id="c"></canvas>
+      <div class="overlay">
+        <p class="eyebrow">Preview · A* vs Dijkstra</p>
+        <h1 id="tagline">Same destination. Fewer wrong turns.</h1>
+      </div>
+      <div class="controls" id="controls">
+        <button id="btn-new" type="button">New walls</button>
+        <button id="btn-clear" type="button">Clear walls</button>
+      </div>
+      <div class="hud" id="hud">
+        <span>Dijkstra <strong id="dij-n">0</strong></span>
+        <span>A* <strong id="ast-n">0</strong></span>
+        <span>Path <strong id="path-n">–</strong></span>
+        <span class="cap">Drag on either grid to draw or erase walls</span>
+      </div>
+    </div>
+
+    <script>
+      (() => {
+        const canvas = document.getElementById('c')
+        const ctx = canvas.getContext('2d')
+        const stage = canvas.parentElement
+        const tagline = document.getElementById('tagline')
+        const controlsEl = document.getElementById('controls')
+        const dijEl = document.getElementById('dij-n')
+        const astEl = document.getElementById('ast-n')
+        const pathEl = document.getElementById('path-n')
+        const dpr = Math.min(window.devicePixelRatio || 1, 2)
+
+        const SANS = '-apple-system, system-ui, sans-serif'
+        const BONE = '241, 236, 227'
+        const MUTED = '172, 163, 147'
+        const COPPER = '196, 136, 77'
+
+        const COLS = 25
+        const ROWS = 17
+        const START = { c: 3, r: 8 }
+        const GOAL = { c: COLS - 4, r: 8 }
+        const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+
+        let W = 0, H = 0
+        let leftBox = null, rightBox = null, cell = 12
+        let walls = new Uint8Array(COLS * ROWS)
+        let dij = null, ast = null
+        let stepAcc = 0
+        let holdT = 0
+        let painting = false
+        let paintVal = 1
+        let userEdited = false
+
+        const idx = (c, r) => r * COLS + c
+        const inBounds = (c, r) => c >= 0 && c < COLS && r >= 0 && r < ROWS
+
+        function hasPath() {
+          const seen = new Uint8Array(COLS * ROWS)
+          const q = [idx(START.c, START.r)]
+          seen[q[0]] = 1
+          let head = 0
+          while (head < q.length) {
+            const cur = q[head++]
+            if (cur === idx(GOAL.c, GOAL.r)) return true
+            const c = cur % COLS
+            const r = (cur / COLS) | 0
+            for (const [dc, dr] of DIRS) {
+              const nc = c + dc, nr = r + dr
+              if (!inBounds(nc, nr)) continue
+              const ni = idx(nc, nr)
+              if (walls[ni] || seen[ni]) continue
+              seen[ni] = 1
+              q.push(ni)
+            }
+          }
+          return false
+        }
+
+        function generateWalls() {
+          userEdited = false
+          for (let attempt = 0; attempt < 24; attempt++) {
+            walls.fill(0)
+            // Sculpted chambers and staggered barriers that make heuristics shine
+            const barCount = 4 + Math.floor(Math.random() * 3)
+            for (let b = 0; b < barCount; b++) {
+              const vertical = Math.random() < 0.68
+              if (vertical) {
+                const c = 5 + Math.floor(Math.random() * (COLS - 10))
+                const r0 = Math.floor(Math.random() * (ROWS - 6))
+                const len = 5 + Math.floor(Math.random() * 8)
+                for (let r = r0; r < Math.min(ROWS, r0 + len); r++) walls[idx(c, r)] = 1
+              } else {
+                const r = 2 + Math.floor(Math.random() * (ROWS - 4))
+                const c0 = 4 + Math.floor(Math.random() * (COLS - 10))
+                const len = 5 + Math.floor(Math.random() * 7)
+                for (let c = c0; c < Math.min(COLS - 2, c0 + len); c++) walls[idx(c, r)] = 1
+              }
+            }
+            // Add a few scattered blocks
+            for (let k = 0; k < 26; k++) {
+              const c = 1 + Math.floor(Math.random() * (COLS - 2))
+              const r = 1 + Math.floor(Math.random() * (ROWS - 2))
+              walls[idx(c, r)] = 1
+            }
+            // Clear neighbourhood around start and goal
+            for (let dc = -1; dc <= 1; dc++) {
+              for (let dr = -1; dr <= 1; dr++) {
+                if (inBounds(START.c + dc, START.r + dr)) walls[idx(START.c + dc, START.r + dr)] = 0
+                if (inBounds(GOAL.c + dc, GOAL.r + dr)) walls[idx(GOAL.c + dc, GOAL.r + dr)] = 0
+              }
+            }
+            if (hasPath()) break
+          }
+          resetSearch()
+        }
+
+        function makeSolver(useHeuristic) {
+          const n = COLS * ROWS
+          const dist = new Float32Array(n).fill(Infinity)
+          const parent = new Int32Array(n).fill(-1)
+          const closed = new Uint8Array(n)
+          const openMark = new Uint8Array(n)
+          const order = new Int32Array(n).fill(-1)
+          const s = idx(START.c, START.r)
+          dist[s] = 0
+          const h0 = useHeuristic ? Math.abs(START.c - GOAL.c) + Math.abs(START.r - GOAL.r) : 0
+          const open = [{ i: s, f: h0 }]
+          openMark[s] = 1
+          return {
+            useHeuristic, dist, parent, closed, openMark, order, open,
+            visited: 0, done: false, found: false, path: [],
+          }
+        }
+
+        function stepSolver(s) {
+          if (s.done) return
+          let bestIdx = -1
+          let bestF = Infinity
+          for (let k = 0; k < s.open.length; k++) {
+            const item = s.open[k]
+            if (s.closed[item.i]) continue
+            if (item.f < bestF) {
+              bestF = item.f
+              bestIdx = k
+            }
+          }
+          if (bestIdx < 0) {
+            s.done = true
+            return
+          }
+          const cur = s.open.splice(bestIdx, 1)[0].i
+          if (s.closed[cur]) return
+          s.closed[cur] = 1
+          s.openMark[cur] = 0
+          s.order[cur] = s.visited++
+
+          const goalI = idx(GOAL.c, GOAL.r)
+          if (cur === goalI) {
+            s.done = true
+            s.found = true
+            let p = cur
+            while (p !== -1) {
+              s.path.push(p)
+              p = s.parent[p]
+            }
+            s.path.reverse()
+            return
+          }
+
+          const c = cur % COLS
+          const r = (cur / COLS) | 0
+          const nextD = s.dist[cur] + 1
+          for (const [dc, dr] of DIRS) {
+            const nc = c + dc, nr = r + dr
+            if (!inBounds(nc, nr)) continue
+            const ni = idx(nc, nr)
+            if (walls[ni] || s.closed[ni]) continue
+            if (nextD < s.dist[ni]) {
+              s.dist[ni] = nextD
+              s.parent[ni] = cur
+              const h = s.useHeuristic ? Math.abs(nc - GOAL.c) + Math.abs(nr - GOAL.r) : 0
+              s.open.push({ i: ni, f: nextD + h * 1.001 })
+              s.openMark[ni] = 1
+            }
+          }
+        }
+
+        function resetSearch() {
+          dij = makeSolver(false)
+          ast = makeSolver(true)
+          holdT = 0
+          stepAcc = 0
+          updateHud()
+        }
+
+        function updateHud() {
+          dijEl.textContent = `${dij.visited} cells`
+          astEl.textContent = `${ast.visited} cells`
+          if (ast.found) pathEl.textContent = `${ast.path.length - 1} steps`
+          else if (dij.found) pathEl.textContent = `${dij.path.length - 1} steps`
+          else if (ast.done && dij.done) pathEl.textContent = 'blocked'
+          else pathEl.textContent = 'racing'
+        }
+
+        function measure() {
+          const sr = stage.getBoundingClientRect()
+          const tr = tagline.getBoundingClientRect()
+          const cr = controlsEl.getBoundingClientRect()
+          const top = tr.bottom - sr.top + 18
+          const bottom = cr.top - sr.top - 14
+          const pad = W < 540 ? 12 : 26
+          const availW = W - pad * 2
+          const availH = Math.max(150, bottom - top)
+          const gap = W < 540 ? 12 : 24
+          const titleH = 24
+          const stacked = availW < 620
+          if (!stacked) {
+            const maxW = (availW - gap) / 2
+            cell = Math.max(7, Math.floor(Math.min((maxW - 16) / COLS, (availH - titleH - 16) / ROWS)))
+            const gw = cell * COLS + 16
+            const gh = cell * ROWS + titleH + 12
+            const startX = (W - (gw * 2 + gap)) / 2
+            const startY = top + Math.max(0, (availH - gh) / 2)
+            leftBox = { x: startX, y: startY, w: gw, h: gh, gx: startX + 8, gy: startY + titleH + 4 }
+            rightBox = { x: startX + gw + gap, y: startY, w: gw, h: gh, gx: startX + gw + gap + 8, gy: startY + titleH + 4 }
+          } else {
+            const maxH = (availH - gap) / 2
+            cell = Math.max(6, Math.floor(Math.min((availW - 16) / COLS, (maxH - titleH - 12) / ROWS)))
+            const gw = cell * COLS + 16
+            const gh = cell * ROWS + titleH + 12
+            const startX = (W - gw) / 2
+            const startY = top + Math.max(0, (availH - (gh * 2 + gap)) / 2)
+            leftBox = { x: startX, y: startY, w: gw, h: gh, gx: startX + 8, gy: startY + titleH + 4 }
+            rightBox = { x: startX, y: startY + gh + gap, w: gw, h: gh, gx: startX + 8, gy: startY + gh + gap + titleH + 4 }
+          }
+        }
+
+        function resize() {
+          const r = stage.getBoundingClientRect()
+          W = Math.max(1, r.width)
+          H = Math.max(1, r.height)
+          canvas.width = Math.floor(W * dpr)
+          canvas.height = Math.floor(H * dpr)
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+          measure()
+        }
+
+        function cellAt(px, py) {
+          for (const box of [leftBox, rightBox]) {
+            if (!box) continue
+            const c = Math.floor((px - box.gx) / cell)
+            const r = Math.floor((py - box.gy) / cell)
+            if (inBounds(c, r)) return { c, r }
+          }
+          return null
+        }
+
+        function applyPaint(px, py, setMode) {
+          const hit = cellAt(px, py)
+          if (!hit) return
+          if ((hit.c === START.c && hit.r === START.r) || (hit.c === GOAL.c && hit.r === GOAL.r)) return
+          const i = idx(hit.c, hit.r)
+          if (setMode) paintVal = walls[i] ? 0 : 1
+          if (walls[i] !== paintVal) {
+            walls[i] = paintVal
+            userEdited = true
+            resetSearch()
+          }
+        }
+
+        canvas.addEventListener('pointerdown', (e) => {
+          const rect = canvas.getBoundingClientRect()
+          painting = true
+          applyPaint(e.clientX - rect.left, e.clientY - rect.top, true)
+        })
+        canvas.addEventListener('pointermove', (e) => {
+          if (!painting) return
+          const rect = canvas.getBoundingClientRect()
+          applyPaint(e.clientX - rect.left, e.clientY - rect.top, false)
+        })
+        window.addEventListener('pointerup', () => { painting = false })
+
+        document.getElementById('btn-new').addEventListener('click', generateWalls)
+        document.getElementById('btn-clear').addEventListener('click', () => {
+          walls.fill(0)
+          userEdited = true
+          resetSearch()
+        })
+
+        function rr(x, y, w, h, r) {
+          r = Math.min(r, w / 2, h / 2)
+          ctx.beginPath()
+          ctx.moveTo(x + r, y)
+          ctx.arcTo(x + w, y, x + w, y + h, r)
+          ctx.arcTo(x + w, y + h, x, y + h, r)
+          ctx.arcTo(x, y + h, x, y, r)
+          ctx.arcTo(x, y, x + w, y, r)
+          ctx.closePath()
+        }
+
+        function drawGrid(box, solver, title) {
+          if (!box) return
+          rr(box.x, box.y, box.w, box.h, 7)
+          ctx.fillStyle = '#0c0c10'
+          ctx.fill()
+          ctx.strokeStyle = 'rgba(255, 245, 232, 0.08)'
+          ctx.lineWidth = 1
+          ctx.stroke()
+
+          ctx.font = `600 9.5px ${SANS}`
+          ctx.fillStyle = `rgba(${MUTED}, 0.85)`
+          ctx.textAlign = 'left'
+          ctx.textBaseline = 'middle'
+          ctx.fillText(title, box.x + 10, box.y + 14)
+
+          ctx.textAlign = 'right'
+          ctx.fillStyle = solver.found ? `rgb(${COPPER})` : `rgba(${MUTED}, 0.6)`
+          ctx.fillText(solver.found ? `DONE · ${solver.visited}` : `${solver.visited}`, box.x + box.w - 10, box.y + 14)
+
+          const pad = Math.max(1, Math.floor(cell * 0.1))
+          const sz = cell - pad * 2
+          for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+              const i = idx(c, r)
+              const x = box.gx + c * cell + pad
+              const y = box.gy + r * cell + pad
+              if (walls[i]) {
+                ctx.fillStyle = `rgba(${BONE}, 0.24)`
+                ctx.fillRect(x, y, sz, sz)
+              } else if (solver.closed[i]) {
+                const age = solver.visited > 1 ? solver.order[i] / solver.visited : 1
+                ctx.fillStyle = `rgba(${BONE}, ${0.06 + age * 0.14})`
+                ctx.fillRect(x, y, sz, sz)
+              } else if (solver.openMark[i]) {
+                ctx.fillStyle = `rgba(${COPPER}, 0.45)`
+                ctx.fillRect(x, y, sz, sz)
+              } else {
+                ctx.fillStyle = 'rgba(241, 236, 227, 0.025)'
+                ctx.fillRect(x, y, sz, sz)
+              }
+            }
+          }
+
+          // Shortest path polyline in copper
+          if (solver.path.length > 1) {
+            ctx.strokeStyle = `rgb(${COPPER})`
+            ctx.lineWidth = Math.max(2, cell * 0.28)
+            ctx.lineCap = 'round'
+            ctx.lineJoin = 'round'
+            ctx.beginPath()
+            solver.path.forEach((p, k) => {
+              const px = box.gx + (p % COLS + 0.5) * cell
+              const py = box.gy + (((p / COLS) | 0) + 0.5) * cell
+              if (k === 0) ctx.moveTo(px, py)
+              else ctx.lineTo(px, py)
+            })
+            ctx.stroke()
+          }
+
+          // Start and Goal markers
+          const sx = box.gx + (START.c + 0.5) * cell
+          const sy = box.gy + (START.r + 0.5) * cell
+          const gx = box.gx + (GOAL.c + 0.5) * cell
+          const gy = box.gy + (GOAL.r + 0.5) * cell
+
+          ctx.fillStyle = `rgb(${BONE})`
+          ctx.beginPath()
+          ctx.arc(sx, sy, Math.max(3, cell * 0.3), 0, Math.PI * 2)
+          ctx.fill()
+
+          ctx.fillStyle = `rgb(${COPPER})`
+          ctx.beginPath()
+          ctx.arc(gx, gy, Math.max(3.4, cell * 0.34), 0, Math.PI * 2)
+          ctx.fill()
+        }
+
+        function tick(dt) {
+          if (dij.done && ast.done) {
+            if (!userEdited) {
+              holdT += dt
+              if (holdT >= 3600) generateWalls()
+            }
+            return
+          }
+          stepAcc += dt
+          const stepMs = 26
+          while (stepAcc >= stepMs) {
+            stepAcc -= stepMs
+            if (!dij.done) stepSolver(dij)
+            if (!ast.done) stepSolver(ast)
+            if (dij.done && ast.done) break
+          }
+          updateHud()
+        }
+
+        function draw() {
+          ctx.clearRect(0, 0, W, H)
+          drawGrid(leftBox, dij, 'DIJKSTRA (NO HEURISTIC)')
+          drawGrid(rightBox, ast, 'A* (DISTANCE HEURISTIC)')
+        }
+
+        let last = 0, raf = 0
+        function frame(now) {
+          raf = 0
+          if (document.hidden) return
+          const dt = Math.min(64, Math.max(0, now - last))
+          last = now
+          tick(dt)
+          draw()
+          raf = requestAnimationFrame(frame)
+        }
+
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden && !raf) {
+            last = performance.now()
+            raf = requestAnimationFrame(frame)
+          }
+        })
+        window.addEventListener('resize', resize)
+
+        resize()
+        generateWalls()
+        last = performance.now()
+        raf = requestAnimationFrame(frame)
+      })()
+    </script>
+  </body>
+</html>
