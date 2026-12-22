@@ -1,12 +1,30 @@
 # Noventis Digital
-> Fractional CTO and AI build partner.
+> Software Engineering, AI Transformation and IT Leadership.
 
-This site is a marketing homepage plus a private client portal.
+Noventis Digital is John Byrne: software engineer, AI expert, and fractional CTO based in the East Midlands, UK, working with teams everywhere.
 
-Use these static review resources instead of relying on the SPA:
-- Homepage review pack: https://noventisdigital.co.uk/review/homepage-copy.txt
-- Homepage review page: https://noventisdigital.co.uk/review/homepage-copy.html
+## What John does
+- Build: custom internal software replacing manual spreadsheets and fragile workarounds.
+- Adopt: practical AI built into daily staff workflows with reliability checks.
+- Run: part-time CTO leadership for established companies without an in-house CTO.
 
-Primary pages:
+## Previous work
+- Hospitality industry booking system and portal
+- Lead management software
+- Bespoke SEO suite of tools
+- Engineering measurement software
+- PPC management tools
+- Consultancy engagements around engineering and process change
+
+## Primary pages
 - Homepage: https://noventisdigital.co.uk/
+- Labs (24 interactive browser experiments): https://noventisdigital.co.uk/labs
 - Client portal: https://noventisdigital.co.uk/portal
+- Privacy policy: https://noventisdigital.co.uk/privacy
+
+## Contact
+- Email: hello@noventisdigital.co.uk
+- LinkedIn: https://www.linkedin.com/in/jmbyrne/
+
+## Static copy pack
+- Plain text: https://noventisdigital.co.uk/review/homepage-copy.txt
