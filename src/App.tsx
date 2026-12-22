@@ -14,6 +14,9 @@ const PrivacyPage = lazy(() =>
 const LabsPage = lazy(() =>
   import('./pages/LabsPage').then((module) => ({ default: module.LabsPage })),
 )
+const NotesPage = lazy(() =>
+  import('./pages/NotesPage').then((module) => ({ default: module.NotesPage })),
+)
 
 type RouteMeta = {
   title: string
@@ -69,6 +72,14 @@ function updateRouteMetadata(pathname: string) {
               'Small interactive experiments in code, AI, and visual algorithms from Noventis Digital.',
             robots: 'index,follow',
             canonicalPath: '/labs',
+          }
+      : pathname.startsWith('/notes')
+        ? {
+            title: 'Notes | Noventis Digital',
+            description:
+              'Practical writing on internal software, AI adoption, and part-time CTO leadership from John Byrne at Noventis Digital.',
+            robots: 'index,follow',
+            canonicalPath: pathname,
           }
       : {
           title: 'Noventis Digital | Software Engineering, AI Transformation and IT Leadership',
@@ -166,6 +177,8 @@ function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/labs" element={<LabsPage />} />
+          <Route path="/notes" element={<NotesPage />} />
+          <Route path="/notes/:slug" element={<NotesPage />} />
           <Route path="/admin/*" element={<AdminPage />} />
           <Route path="/portal/*" element={<PortalPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />

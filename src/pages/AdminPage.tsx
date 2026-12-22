@@ -8,6 +8,7 @@ import { ClientsView } from '../components/admin/ClientsView.tsx'
 import { DocumentsView } from '../components/admin/DocumentsView.tsx'
 import { EmailPreviewView } from '../components/admin/EmailPreviewView.tsx'
 import { InvoicesView } from '../components/admin/InvoicesView.tsx'
+import { NotesView } from '../components/admin/NotesView.tsx'
 import { OverviewView } from '../components/admin/OverviewView.tsx'
 import type { AdminView } from '../components/admin/types.ts'
 import { adminViews } from '../components/admin/types.ts'
@@ -21,10 +22,16 @@ function parseAdminLocation(pathname: string): {
   activeView: AdminView
   clientIdFromUrl: string | null
   invoiceIdFromUrl: string | null
+  noteIdFromUrl: string | null
 } {
   const trimmed = pathname.replace(/^\/admin\/?/, '').replace(/\/$/, '')
   if (!trimmed) {
-    return { activeView: 'overview', clientIdFromUrl: null, invoiceIdFromUrl: null }
+    return {
+      activeView: 'overview',
+      clientIdFromUrl: null,
+      invoiceIdFromUrl: null,
+      noteIdFromUrl: null,
+    }
   }
 
   const [viewSegment, contextSegment] = trimmed.split('/')
@@ -36,23 +43,38 @@ function parseAdminLocation(pathname: string): {
         activeView: candidate,
         clientIdFromUrl: null,
         invoiceIdFromUrl: contextSegment ?? null,
+        noteIdFromUrl: null,
+      }
+    }
+    if (candidate === 'notes') {
+      return {
+        activeView: candidate,
+        clientIdFromUrl: null,
+        invoiceIdFromUrl: null,
+        noteIdFromUrl: contextSegment ?? null,
       }
     }
     return {
       activeView: candidate,
       clientIdFromUrl: contextSegment ?? null,
       invoiceIdFromUrl: null,
+      noteIdFromUrl: null,
     }
   }
 
-  return { activeView: 'overview', clientIdFromUrl: null, invoiceIdFromUrl: null }
+  return {
+    activeView: 'overview',
+    clientIdFromUrl: null,
+    invoiceIdFromUrl: null,
+    noteIdFromUrl: null,
+  }
 }
 
 export function AdminPage() {
   const location = useLocation()
   const navigate = useNavigate()
 
-  const { activeView, clientIdFromUrl, invoiceIdFromUrl } = useMemo(
+  const { activeView, clientIdFromUrl, invoiceIdFromUrl, noteIdFromUrl } = useMemo(
     () => parseAdminLocation(location.pathname),
     [location.pathname],
   )
@@ -71,6 +93,10 @@ export function AdminPage() {
         clientId === undefined ? clientIdFromUrl : clientId
       if (view === 'overview') {
         navigate('/admin')
+        return
+      }
+      if (view === 'notes' || view === 'invoices' || view === 'email-preview') {
+        navigate(`/admin/${view}`)
         return
       }
       const target = targetClientId
@@ -298,6 +324,14 @@ export function AdminPage() {
                   onNavigateToList={() => navigate('/admin/invoices')}
                   onNavigateToCreate={() => navigate('/admin/invoices/new')}
                   onNavigateToInvoice={(id) => navigate(`/admin/invoices/${id}`)}
+                />
+              ) : null}
+
+              {activeView === 'notes' ? (
+                <NotesView
+                  noteIdFromUrl={noteIdFromUrl}
+                  onNavigateToList={() => navigate('/admin/notes')}
+                  onNavigateToNote={(id) => navigate(`/admin/notes/${id}`)}
                 />
               ) : null}
 

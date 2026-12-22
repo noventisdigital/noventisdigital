@@ -218,3 +218,25 @@ export type UploadClientPackInput = {
   documentDescription: string
   file: File
 }
+
+export type NoteStatus = 'draft' | 'published'
+
+export type NoteRecord = {
+  id: string
+  slug: string
+  title: string
+  summary: string
+  bodyMarkdown: string
+  status: NoteStatus
+  publishedAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export type SaveNoteInput = {
+  slug: string
+  title: string
+  summary: string
+  bodyMarkdown: string
+  status: NoteStatus
+}

@@ -28,6 +28,7 @@ export function SiteHeader() {
             {item.label}
           </a>
         ))}
+        <Link to="/notes">Notes</Link>
         <Link to="/labs">Labs</Link>
         <Link className="site-nav__subtle" to="/portal">
           Client portal
@@ -52,6 +53,7 @@ export function SiteFooter() {
         <a href="https://www.linkedin.com/in/jmbyrne/" rel="noreferrer" target="_blank">
           LinkedIn
         </a>
+        <Link to="/notes">Notes</Link>
         <Link to="/labs">Labs</Link>
         <Link to="/portal">Client portal</Link>
         <Link to="/privacy">Privacy</Link>

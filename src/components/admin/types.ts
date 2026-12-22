@@ -7,6 +7,7 @@ export type AdminView =
   | 'clients'
   | 'documents'
   | 'invoices'
+  | 'notes'
   | 'audit'
   | 'email-preview'
 export type AuditScopeFilter = 'all' | 'client_portal' | 'admin_console'
@@ -50,6 +51,12 @@ export const adminViews: Array<{
     label: 'Invoices',
     title: 'Invoice ledger',
     detail: 'Sequential GBP invoices, create and mark paid.',
+  },
+  {
+    id: 'notes',
+    label: 'Notes',
+    title: 'Published notes',
+    detail: 'Draft, preview, and publish articles on /notes.',
   },
   {
     id: 'audit',
